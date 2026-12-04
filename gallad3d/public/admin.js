@@ -29,8 +29,9 @@ function esc(v) {
     return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 const normalizar = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const urlImg = (id) => '/api/imagens/' + encodeURIComponent(id);
-const urlMini = (id) => urlImg(id) + '/m';
+const ehExemplo = (id) => String(id).startsWith('ex-');
+const urlImg = (id) => ehExemplo(id) ? `/exemplos/${encodeURIComponent(id)}.webp` : '/api/imagens/' + encodeURIComponent(id);
+const urlMini = (id) => ehExemplo(id) ? `/exemplos/${encodeURIComponent(id)}-m.webp` : urlImg(id) + '/m';
 const DISP = { '': 'Não informar', pronta: 'Pronta entrega', encomenda: 'Sob encomenda' };
 const moeda = (n) => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const fundoCor = (c) => c.hex2 ? `linear-gradient(135deg, ${c.hex} 0%, ${c.hex} 45%, ${c.hex2} 55%, ${c.hex2} 100%)` : c.hex;
@@ -106,9 +107,9 @@ function iniciarLogin() {
         $('#login-erro').textContent = '';
         btn.disabled = true; btn.textContent = 'Entrando…';
         try {
-            const corpo = { senha: $('#senha').value };
+            const corpo = { email: $('#login-email').value.trim(), senha: $('#senha').value };
             if (!$('#bloco-2fa').hidden) corpo.codigo = $('#codigo-2fa').value.trim();
-            const r = await fetch('/api/admin/login', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Gallad': 'painel' }, body: JSON.stringify(corpo) });
+            const r = await fetch('/api/conta/entrar', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Gallad': 'painel' }, body: JSON.stringify(corpo) });
             const d = await r.json().catch(() => ({}));
             if (d.precisa2fa) {
                 $('#bloco-2fa').hidden = false;
@@ -116,6 +117,10 @@ function iniciarLogin() {
                 $('#codigo-2fa').focus();
             }
             if (!r.ok) throw new Error(d.erro || 'Não foi possível entrar');
+            if (!d.usuario || d.usuario.papel !== 'admin') {
+                await fetch('/api/conta/sair', { method: 'POST', credentials: 'same-origin', headers: { 'X-Gallad': 'painel' } });
+                throw new Error('Esta conta não tem acesso ao painel. Clientes usam a área “Minha conta” do site.');
+            }
             $('#senha').value = '';
             $('#codigo-2fa').value = '';
             $('#bloco-2fa').hidden = true;
@@ -124,7 +129,7 @@ function iniciarLogin() {
         btn.disabled = false; btn.textContent = 'Entrar';
     });
     $('#btn-sair').addEventListener('click', async () => {
-        try { await fetch('/api/admin/sair', { method: 'POST', credentials: 'same-origin', headers: { 'X-Gallad': 'painel' } }); } catch { /* ok */ }
+        try { await fetch('/api/conta/sair', { method: 'POST', credentials: 'same-origin', headers: { 'X-Gallad': 'painel' } }); } catch { /* ok */ }
         estado.dados = null;
         mostrarLogin();
     });
@@ -159,7 +164,7 @@ function renderizar() {
     const novos = D().orcamentos.filter(o => o.status === 'novo').length;
     $('#contador-pedidos').hidden = !novos;
     $('#contador-pedidos').textContent = novos;
-    ({ pecas: renderPecas, pedidos: renderPedidos, cores: renderCores, categorias: renderCategorias, depoimentos: renderDepoimentos, faq: renderFaq, config: renderConfig })[estado.aba]();
+    ({ pecas: renderPecas, pedidos: renderPedidos, filamentos: renderFilamentos, categorias: renderCategorias, usuarios: renderUsuarios, depoimentos: renderDepoimentos, faq: renderFaq, config: renderConfig })[estado.aba]();
 }
 
 // Botões ↑ ↓ para ordenar
@@ -179,7 +184,7 @@ async function excluir(col, item, nome) {
     try {
         await api('DELETE', `/admin/${col}/${item.id}`);
         D()[col] = D()[col].filter(x => x.id !== item.id);
-        if (col === 'cores' || col === 'categorias') await recarregar(); else renderizar();
+        if (['cores', 'categorias', 'filamentos'].includes(col)) await recarregar(); else renderizar();
         toast('Excluído');
     } catch (e) { toast(e.message, true); }
 }
@@ -195,7 +200,7 @@ function ligarOrdem(raiz) {
 // ══════════ PEÇAS ══════════
 
 function renderPecas() {
-    const { pecas, categorias, cores } = D();
+    const { pecas, categorias } = D();
     const f = estado.filtroPecas;
     let lista = pecas;
     if (f.cat !== 'todas') lista = lista.filter(p => (f.cat === 'sem' ? !p.categoriaId : p.categoriaId === f.cat));
@@ -209,7 +214,7 @@ function renderPecas() {
             <div><h1>Peças</h1><p>${pecas.length} no portfólio · ${pecas.filter(p => p.publicada === false).length} ocultas</p></div>
             <button class="botao botao-ouro" type="button" id="nova-peca">+ Nova peça</button>
         </div>
-        ${exemplos ? `<div class="aviso">✦ <span><strong>${exemplos} peças de exemplo</strong> foram criadas com base no Instagram, ainda sem fotos. Toque em cada uma para adicionar as fotos e ajustar os dados, ou exclua as que não quiser.</span></div>` : ''}
+        ${exemplos ? `<div class="aviso">✦ <span><strong>${exemplos} peças de exemplo</strong> (peças que vocês já venderam, com fotos tratadas). Confira nome, descrição e <strong>preencha os preços</strong> — estão como “sob consulta”. Ao salvar, a etiqueta “Exemplo” some.</span></div>` : ''}
         <div class="ferramentas">
             <input type="search" id="busca-pecas" placeholder="Buscar peça…" value="${esc(f.busca)}">
             <select id="filtro-cat" class="seletor" aria-label="Categoria">
@@ -219,13 +224,12 @@ function renderPecas() {
             </select>
         </div>
         ${lista.length ? `<div class="lista">${lista.map((p, i) => {
-            const qtdCores = (p.cores || []).length;
             return `
             <div class="linha ${p.publicada === false ? 'apagada' : ''}">
                 <div class="miniatura">${p.fotos && p.fotos[0] ? `<img src="${urlMini(p.fotos[0])}" alt="" loading="lazy">` : esc(p.nome[0])}</div>
                 <div class="linha-info" data-editar-peca="${esc(p.id)}">
                     <strong>${esc(p.nome)}</strong>
-                    <small>${esc([catNome(p.categoriaId) || 'Sem categoria', p.preco != null ? (p.precoAPartir ? 'a partir de ' : '') + moeda(p.preco) : 'Sob consulta', `${qtdCores} cor${qtdCores === 1 ? '' : 'es'}`, `${(p.fotos || []).length} foto${(p.fotos || []).length === 1 ? '' : 's'}`].join(' · '))}</small>
+                    <small>${esc([catNome(p.categoriaId) || 'Sem categoria', resumoPrecos(p), `${(p.fotos || []).length} foto${(p.fotos || []).length === 1 ? '' : 's'}`].join(' · '))}</small>
                     <div class="etiquetas">
                         ${p.publicada === false ? '<span class="etq vermelha">Oculta</span>' : ''}
                         ${p.destaque ? '<span class="etq ouro-e">Destaque</span>' : ''}
@@ -233,6 +237,9 @@ function renderPecas() {
                         ${p.disponibilidade ? `<span class="etq ${p.disponibilidade === 'pronta' ? 'verde' : ''}">${DISP[p.disponibilidade]}</span>` : ''}
                         ${p.exemplo ? '<span class="etq">Exemplo</span>' : ''}
                         ${!(p.fotos || []).length ? '<span class="etq vermelha">Sem foto</span>' : ''}
+                        ${p.modelo ? '<span class="etq ouro-e">3D 360°</span>' : ''}
+                        ${(p.giro || []).length ? '<span class="etq ouro-e">Giro 360°</span>' : ''}
+                        ${p.escolhaCor === false ? '<span class="etq">Cor fixa</span>' : ''}
                     </div>
                 </div>
                 <div class="acoes">
@@ -263,17 +270,44 @@ function renderPecas() {
     ligarOrdem(raiz);
 }
 
+function resumoPrecos(p) {
+    const { filamentos } = D();
+    const partes = (p.tipos || []).map(t => {
+        const f = filamentos.find(x => x.id === t);
+        if (!f) return null;
+        const v = (p.precos || {})[t];
+        return `${f.nome.split(' ')[0]} ${typeof v === 'number' ? moeda(v) : 'consulta'}`;
+    }).filter(Boolean);
+    return partes.length ? partes.join(' / ') : 'Sem filamento';
+}
+
 function editarPeca(peca) {
-    const { categorias, cores } = D();
-    const p = peca || { publicada: true, cores: [], fotos: [] };
+    const { categorias, filamentos } = D();
+    const p = peca || { publicada: true, tipos: filamentos[0] ? [filamentos[0].id] : [], precos: {}, fotos: [] };
     abrirEditor({
         titulo: peca ? 'Editar peça' : 'Nova peça',
         fotos: p.fotos || [],
+        modelo: p.modelo || null,
         html: `
             <div class="campo">
                 <span class="rotulo">Fotos</span>
-                <span class="dica">A primeira foto é a capa. Use as setas para mudar a ordem.</span>
+                <span class="dica">A primeira foto é a capa. No site, as fotos aparecem num carrossel 3D giratório.</span>
                 <div class="fotos" id="ed-fotos"></div>
+            </div>
+            <div class="secao-form">
+                <h3>🔄 Giro 360° com vídeo do celular</h3>
+                <p>Coloque a peça num prato giratório (ou gire devagar com a mão, com o celular parado) e grave um vídeo curto, de 5 a 20 segundos. O site tira as fotos do vídeo sozinho e o cliente gira a peça arrastando o dedo — é a peça real, girando de verdade.</p>
+                <div id="ed-giro"></div>
+            </div>
+            <div class="secao-form">
+                <h3>✂️ Foto sem fundo (opcional)</h3>
+                <p>Uma foto da peça em PNG com fundo transparente (dá para fazer no remove.bg ou no app de fotos do iPhone). Ela aparece na abertura do site, na vitrine de destaques e na Foto 3D. Sem ela, a Foto 3D separa a peça do fundo sozinha — funciona melhor com fundo liso.</p>
+                <div class="fotos" id="ed-recorte"></div>
+            </div>
+            <div class="secao-form">
+                <h3>🧊 Modelo 3D (360°)</h3>
+                <p>Envie o arquivo da peça (STL, 3MF, OBJ ou GLB). O cliente gira a peça e vê ela mudar de cor e acabamento conforme o filamento escolhido.</p>
+                <div id="ed-modelo"></div>
             </div>
             <div class="campo"><label for="ed-nome">Nome da peça *</label><input type="text" id="ed-nome" maxlength="120" value="${esc(p.nome)}" required></div>
             <div class="campo"><label for="ed-desc">Descrição</label><textarea id="ed-desc" maxlength="3000" rows="4" placeholder="Conte o que é a peça, para que serve, detalhes…">${esc(p.descricao)}</textarea></div>
@@ -281,61 +315,466 @@ function editarPeca(peca) {
                 <div class="campo"><label for="ed-cat">Categoria</label>
                     <select id="ed-cat"><option value="">Sem categoria</option>${categorias.map(c => `<option value="${esc(c.id)}" ${p.categoriaId === c.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select>
                 </div>
-                <div class="campo"><label for="ed-mat">Material</label><input type="text" id="ed-mat" maxlength="80" list="lista-materiais" value="${esc(p.material)}" placeholder="PLA"><datalist id="lista-materiais">${MATERIAIS.map(m => `<option value="${esc(m)}">`).join('')}</datalist></div>
-            </div>
-            <div class="duplo">
                 <div class="campo"><label for="ed-dim">Tamanho</label><input type="text" id="ed-dim" maxlength="120" value="${esc(p.dimensoes)}" placeholder="Ex.: 12 cm de altura"></div>
-                <div class="campo"><label for="ed-preco">Preço</label>
-                    <div class="prefixo"><span>R$</span><input type="text" id="ed-preco" inputmode="decimal" value="${p.preco != null ? String(p.preco).replace('.', ',') : ''}" placeholder="Vazio = sob consulta"></div>
-                </div>
             </div>
-            <label class="interruptor"><input type="checkbox" id="ed-apartir" ${p.precoAPartir ? 'checked' : ''}><span class="trilho"></span><span>Mostrar como “a partir de”<small>Para peças com preço que varia por tamanho ou personalização</small></span></label>
+            <div class="secao-form">
+                <h3>💰 Filamentos e preços</h3>
+                <p>Marque em quais filamentos esta peça é feita e o preço em cada um. Deixe o preço vazio para “sob consulta”. As cores aparecem sozinhas, conforme as cores cadastradas em cada filamento.</p>
+                ${filamentos.length ? `<div class="precos-tipos">${filamentos.map(f => `
+                    <div class="preco-tipo">
+                        <label class="interruptor"><input type="checkbox" data-tipo-peca="${esc(f.id)}" ${(p.tipos || []).includes(f.id) ? 'checked' : ''}><span class="trilho"></span><span>${esc(f.nome)}<small>${D().cores.filter(c => c.tipoId === f.id).length} cores</small></span></label>
+                        <div class="prefixo"><span>R$</span><input type="text" inputmode="decimal" data-preco-tipo="${esc(f.id)}" value="${typeof (p.precos || {})[f.id] === 'number' ? String(p.precos[f.id]).replace('.', ',') : ''}" placeholder="sob consulta"></div>
+                    </div>`).join('')}</div>` : '<span class="dica">Cadastre os tipos de filamento na aba “Filamentos” primeiro.</span>'}
+                <label class="interruptor"><input type="checkbox" id="ed-apartir" ${p.precoAPartir ? 'checked' : ''}><span class="trilho"></span><span>Mostrar como “a partir de”<small>Para peças cujo preço varia por tamanho ou personalização</small></span></label>
+                <label class="interruptor"><input type="checkbox" id="ed-escolhacor" ${p.escolhaCor !== false ? 'checked' : ''}><span class="trilho"></span><span>Cliente escolhe a cor desta peça<small>Desligue para peças pintadas à mão ou com cores fixas — o site mostra “feita com as cores da foto”.${D().config.clienteEscolheCor === false || D().config.mostrarCores === false ? ' <strong>Atenção: a escolha de cor está desligada para o site todo em Configurações.</strong>' : ''}</small></span></label>
+            </div>
             <div class="duplo">
                 <div class="campo"><label for="ed-disp">Disponibilidade</label>
                     <select id="ed-disp">${Object.entries(DISP).map(([k, n]) => `<option value="${k}" ${(p.disponibilidade || '') === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
                 </div>
                 <div class="campo"><label for="ed-prazo">Prazo de produção</label><input type="text" id="ed-prazo" maxlength="80" value="${esc(p.prazo)}" placeholder="Ex.: 3 a 5 dias úteis"></div>
             </div>
-            <div class="campo">
-                <span class="rotulo">Cores disponíveis para esta peça</span>
-                ${cores.length ? `
-                    <div class="mini-botoes"><button type="button" id="ed-todas">Marcar todas</button><button type="button" id="ed-nenhuma">Desmarcar todas</button></div>
-                    <div class="selecionar-cores">${cores.map(c => `<label class="op-cor"><input type="checkbox" value="${esc(c.id)}" ${(p.cores || []).includes(c.id) ? 'checked' : ''}><i style="background:${fundoCor(c)}"></i>${esc(c.nome)}</label>`).join('')}</div>`
-                    : '<span class="dica">Cadastre as cores na aba “Cores” primeiro.</span>'}
-            </div>
+            <div class="campo"><label for="ed-mat">Observação de material (opcional)</label><input type="text" id="ed-mat" maxlength="80" list="lista-materiais" value="${esc(p.material)}" placeholder="Ex.: PLA com base de PETG"><datalist id="lista-materiais">${MATERIAIS.map(m => `<option value="${esc(m)}">`).join('')}</datalist></div>
             <div class="secao-form">
                 <label class="interruptor"><input type="checkbox" id="ed-pub" ${p.publicada !== false ? 'checked' : ''}><span class="trilho"></span><span>Mostrar no site<small>Desligue para esconder sem apagar</small></span></label>
                 <label class="interruptor"><input type="checkbox" id="ed-dest" ${p.destaque ? 'checked' : ''}><span class="trilho"></span><span>Destaque<small>Aparece em “As queridinhas do momento”</small></span></label>
                 <label class="interruptor"><input type="checkbox" id="ed-pers" ${p.personalizavel ? 'checked' : ''}><span class="trilho"></span><span>Personalizável<small>O cliente pode escrever um nome ou frase no pedido</small></span></label>
             </div>`,
         aoAbrir: () => {
-            $('#ed-todas')?.addEventListener('click', () => $$('.op-cor input').forEach(c => { c.checked = true; }));
-            $('#ed-nenhuma')?.addEventListener('click', () => $$('.op-cor input').forEach(c => { c.checked = false; }));
+            editor.giro = [...(p.giro || [])];
+            editor.giroCompleto = Boolean(p.giroCompleto);
+            editor.recorte = p.recorte || null;
+            editor.extras = new Set();
+            desenharGiro();
+            desenharRecorte();
+            desenharModelo();
+            $$('[data-preco-tipo]').forEach(i => i.addEventListener('input', () => { const c = $(`[data-tipo-peca="${i.dataset.precoTipo}"]`); if (i.value.trim()) c.checked = true; }));
         },
         aoSalvar: async (fotos) => {
-            const precoTxt = $('#ed-preco').value.trim().replace(/\./g, '').replace(',', '.');
+            const tipos = $$('[data-tipo-peca]:checked').map(c => c.dataset.tipoPeca);
+            const precos = {};
+            for (const t of tipos) {
+                const v = $(`[data-preco-tipo="${t}"]`).value.trim().replace(/\./g, '').replace(',', '.');
+                precos[t] = v === '' ? null : v;
+            }
             const corpo = {
                 nome: $('#ed-nome').value,
                 descricao: $('#ed-desc').value,
                 categoriaId: $('#ed-cat').value,
                 material: $('#ed-mat').value,
                 dimensoes: $('#ed-dim').value,
-                preco: precoTxt === '' ? null : precoTxt,
+                tipos, precos,
                 precoAPartir: $('#ed-apartir').checked,
                 disponibilidade: $('#ed-disp').value,
                 prazo: $('#ed-prazo').value,
-                cores: $$('.op-cor input:checked').map(c => c.value),
                 fotos,
+                modeloId: editor.modelo ? editor.modelo.id : null,
+                giro: editor.giro,
+                giroCompleto: editor.giroCompleto,
+                recorte: editor.recorte,
+                escolhaCor: $('#ed-escolhacor').checked,
                 publicada: $('#ed-pub').checked,
                 destaque: $('#ed-dest').checked,
                 personalizavel: $('#ed-pers').checked
             };
             if (!corpo.nome.trim()) { $('#ed-nome').focus(); throw new Error('Dê um nome para a peça'); }
+            if (!tipos.length) throw new Error('Marque pelo menos um filamento');
             const r = peca ? await api('PUT', `/admin/pecas/${peca.id}`, corpo) : await api('POST', '/admin/pecas', corpo);
             if (peca) Object.assign(peca, r.item); else D().pecas.unshift(r.item);
             toast(peca ? 'Peça atualizada' : 'Peça adicionada ao portfólio ✦');
         }
     });
+}
+
+// ─── Giro 360°: tira as fotos de um vídeo, direto no navegador ───
+function desenharGiro() {
+    const caixa = $('#ed-giro');
+    if (!caixa || !editor) return;
+    const g = editor.giro;
+    if (editor.extraindo) { caixa.innerHTML = `<div class="modelo-status"><span class="girador-mini"></span><span id="giro-progresso">${esc(editor.extraindo)}</span></div>`; return; }
+    caixa.innerHTML = g.length ? `
+        <div class="giro-previa" id="giro-previa" title="Arraste para girar"><img src="${urlImg(g[0])}" alt="Prévia do giro" draggable="false"></div>
+        <div class="modelo-info">
+            <span>✅ <strong>${g.length} quadros</strong> · arraste a prévia para testar</span>
+            <span class="mini-botoes"><label class="botao botao-contorno pequeno">Trocar vídeo<input type="file" accept="video/*" hidden id="input-giro"></label><button type="button" class="botao botao-texto pequeno" id="tirar-giro">Remover</button></span>
+        </div>
+        <label class="interruptor"><input type="checkbox" id="giro-completo" ${editor.giroCompleto ? 'checked' : ''}><span class="trilho"></span><span>O vídeo dá a volta completa na peça<small>Ligado: o giro continua sem parar. Desligado: vai e volta.</small></span></label>`
+        : `<label class="foto-add modelo-add"><span>🔄</span>Enviar vídeo da peça girando<small>MP4 ou MOV · até 2 minutos</small><input type="file" accept="video/*" hidden id="input-giro"></label>
+           <div class="campo" style="margin-top:8px"><label for="giro-qtd">Quantidade de quadros</label><select id="giro-qtd"><option value="24">24 — mais leve</option><option value="36" selected>36 — recomendado</option><option value="48">48 — mais suave</option></select></div>`;
+    $('#tirar-giro')?.addEventListener('click', () => { editor.giro = []; desenharGiro(); });
+    $('#giro-completo')?.addEventListener('change', (e) => { editor.giroCompleto = e.target.checked; });
+    $('#input-giro')?.addEventListener('change', (e) => { const f = e.target.files[0]; if (f) enviarGiro(f, Number(($('#giro-qtd') || {}).value || 36)); });
+    const prev = $('#giro-previa');
+    if (prev) {
+        let arr = false;
+        const ver = (x) => { const r = prev.getBoundingClientRect(); const k = Math.floor(Math.max(0, Math.min(.999, (x - r.left) / r.width)) * g.length); $('img', prev).src = urlImg(g[k]); };
+        prev.addEventListener('pointerdown', (e) => { arr = true; prev.setPointerCapture(e.pointerId); ver(e.clientX); });
+        prev.addEventListener('pointermove', (e) => { if (arr || e.pointerType === 'mouse') ver(e.clientX); });
+        prev.addEventListener('pointerup', () => { arr = false; });
+    }
+}
+
+function quadroParaDataUrl(canvas) {
+    let d = canvas.toDataURL('image/webp', 0.8);
+    if (!d.startsWith('data:image/webp')) d = canvas.toDataURL('image/jpeg', 0.82);
+    return d;
+}
+
+async function extrairQuadros(arquivo, n, aviso) {
+    const url = URL.createObjectURL(arquivo);
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+    try {
+        await new Promise((ok, falha) => { v.onloadeddata = ok; v.onerror = () => falha(new Error('Não consegui abrir este vídeo. Grave em MP4 (Android) ou MOV/H.264 (iPhone, em “Mais compatível”).')); });
+        const dur = v.duration;
+        if (!isFinite(dur) || dur < 1) throw new Error('Vídeo curto demais.');
+        if (dur > 125) throw new Error('Vídeo longo demais — use até 2 minutos.');
+        const e = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(v.videoWidth * e); c.height = Math.round(v.videoHeight * e);
+        const ctx = c.getContext('2d');
+        const quadros = [];
+        for (let i = 0; i < n; i++) {
+            const t = Math.min(dur - 0.05, dur * (0.01 + 0.98 * i / (n - 1)));
+            await new Promise((ok) => { v.onseeked = ok; v.currentTime = t; });
+            ctx.drawImage(v, 0, 0, c.width, c.height);
+            quadros.push(quadroParaDataUrl(c));
+            aviso(`Tirando fotos do vídeo… ${i + 1}/${n}`);
+        }
+        return quadros;
+    } finally { URL.revokeObjectURL(url); }
+}
+
+async function enviarGiro(arquivo, n) {
+    const ed = editor;
+    const progresso = (t) => { ed.extraindo = t; if (editor === ed) { const el = $('#giro-progresso'); if (el) el.textContent = t; else desenharGiro(); } };
+    try {
+        if (arquivo.size > 400 * 1024 * 1024) throw new Error('Vídeo grande demais (máximo 400 MB).');
+        progresso('Abrindo o vídeo…');
+        const quadros = await extrairQuadros(arquivo, n, progresso);
+        const ids = [];
+        for (let i = 0; i < quadros.length; i++) {
+            progresso(`Enviando quadros… ${Math.round((i / quadros.length) * 100)}%`);
+            const r = await api('POST', '/admin/imagens', { dataUrl: quadros[i] });
+            ids.push(r.id); ed.extras.add(r.id);
+        }
+        ed.giro = ids;
+        toast('Giro 360° pronto ✦ Arraste a prévia para testar');
+    } catch (e) { toast(e.message || 'Não consegui usar este vídeo', true); }
+    ed.extraindo = null;
+    if (editor === ed) desenharGiro();
+}
+
+// ─── Foto sem fundo (mantém a transparência) ───
+function comprimirComAlfa(arquivo, max = 1000) {
+    return new Promise((ok, falha) => {
+        const url = URL.createObjectURL(arquivo);
+        const img = new Image();
+        img.onload = () => {
+            URL.revokeObjectURL(url);
+            const e = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+            const c = document.createElement('canvas');
+            c.width = Math.round(img.naturalWidth * e); c.height = Math.round(img.naturalHeight * e);
+            const ctx = c.getContext('2d');
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            const d = ctx.getImageData(0, 0, c.width, c.height).data;
+            let transparentes = 0;
+            for (let i = 3; i < d.length; i += 4 * 7) if (d[i] < 20) transparentes++;
+            if (transparentes < d.length / 4 / 7 * 0.05) return falha(new Error('Esta imagem não tem fundo transparente. Use um PNG sem fundo.'));
+            let r = c.toDataURL('image/webp', 0.88);
+            if (!r.startsWith('data:image/webp') || r.length > 1000 * 1024) r = c.toDataURL('image/png');
+            if (r.length > 1400 * 1024) return falha(new Error('Imagem grande demais. Diminua e tente de novo.'));
+            ok(r);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); falha(new Error('Não consegui abrir a imagem')); };
+        img.src = url;
+    });
+}
+
+function desenharRecorte() {
+    const caixa = $('#ed-recorte');
+    if (!caixa || !editor) return;
+    const id = editor.recorte;
+    caixa.innerHTML = editor.enviandoRecorte ? '<div class="foto enviando">Enviando…</div>' : id
+        ? `<div class="foto foto-xadrez"><img src="${urlImg(id)}" alt="Foto sem fundo" style="object-fit:contain"><div class="foto-acoes"><span></span><button type="button" id="tirar-recorte" aria-label="Remover">✕</button></div></div>`
+        : `<label class="foto-add"><span>+</span>PNG sem fundo<input type="file" accept="image/png,image/webp" hidden id="input-recorte"></label>`;
+    $('#tirar-recorte')?.addEventListener('click', () => { editor.recorte = null; desenharRecorte(); });
+    $('#input-recorte')?.addEventListener('change', async (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        const ed = editor; ed.enviandoRecorte = true; desenharRecorte();
+        try {
+            const dataUrl = await comprimirComAlfa(f);
+            const r = await api('POST', '/admin/imagens', { dataUrl });
+            ed.extras.add(r.id); ed.recorte = r.id;
+        } catch (err) { toast(err.message, true); }
+        ed.enviandoRecorte = false;
+        if (editor === ed) desenharRecorte();
+    });
+}
+
+// ─── Modelo 3D no editor ───
+let visorAdmin = null;
+function desenharModelo() {
+    const caixa = $('#ed-modelo');
+    if (!caixa || !editor) return;
+    if (visorAdmin) { visorAdmin.destruir(); visorAdmin = null; }
+    const m = editor.modelo;
+    if (editor.enviandoModelo) {
+        caixa.innerHTML = `<div class="modelo-status"><span class="girador-mini"></span><span id="modelo-progresso">${esc(editor.enviandoModelo)}</span></div>`;
+        return;
+    }
+    caixa.innerHTML = m ? `
+        <div class="visor-admin" id="visor-admin"><span class="dica" style="padding:20px">Carregando prévia…</span></div>
+        <div class="modelo-info">
+            <span>✅ <strong>${esc(m.nomeArquivo || 'Modelo 3D')}</strong> · ${Number(m.triangulos || 0).toLocaleString('pt-BR')} triângulos${m.medidas ? ` · ${m.medidas.map(n => String(n).replace('.', ',')).join(' × ')} (unid. do arquivo)` : ''}</span>
+            <span class="mini-botoes"><label class="botao botao-contorno pequeno">Trocar<input type="file" accept=".stl,.3mf,.obj,.glb" hidden id="input-modelo"></label><button type="button" class="botao botao-texto pequeno" id="tirar-modelo">Remover</button></span>
+        </div>`
+        : `<label class="foto-add modelo-add"><span>🧊</span>Enviar arquivo 3D<small>STL · 3MF · OBJ · GLB</small><input type="file" accept=".stl,.3mf,.obj,.glb" hidden id="input-modelo"></label>`;
+    $('#tirar-modelo')?.addEventListener('click', () => { editor.modelo = null; desenharModelo(); });
+    $('#input-modelo')?.addEventListener('change', (e) => { const f = e.target.files[0]; if (f) enviarModelo(f); });
+    if (m) mostrarPreviaModelo(m);
+}
+
+async function mostrarPreviaModelo(m) {
+    try {
+        const visor = await import('/js/visor3d.min.js');
+        if (!visor.suportaWebGL()) throw new Error('sem WebGL');
+        const buf = await visor.baixarModelo(m);
+        const caixa = $('#visor-admin');
+        if (!caixa || !editor || editor.modelo !== m) return;
+        caixa.innerHTML = '';
+        visorAdmin = visor.criarVisor(caixa, visor.decodificar(buf), { cor: '#d9ab4f', acabamento: 'seda' });
+    } catch { if ($('#visor-admin')) $('#visor-admin').innerHTML = '<span class="dica" style="padding:20px">Prévia indisponível neste navegador.</span>'; }
+}
+
+function paraBase64(bytes) {
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+}
+
+async function enviarModelo(arquivo) {
+    const ed = editor;
+    const progresso = (t) => { ed.enviandoModelo = t; if (editor === ed) { const el = $('#modelo-progresso'); if (el) el.textContent = t; else desenharModelo(); } };
+    try {
+        if (arquivo.size > 150 * 1024 * 1024) throw new Error('Arquivo grande demais (máximo 150 MB).');
+        progresso('Lendo e otimizando o arquivo 3D… (arquivos grandes podem levar alguns segundos)');
+        await new Promise(r => setTimeout(r, 60));
+        const mod = await import('/js/modelo3d.min.js');
+        const r = await mod.processarArquivo(arquivo);
+        const TAM = 1100 * 1024;
+        const partes = Math.ceil(r.dados.length / TAM);
+        if (partes > 10) throw new Error('Mesmo otimizado, o modelo ficou grande demais. Exporte com menos detalhes e tente de novo.');
+        const { id } = await api('POST', '/admin/modelos', { partes, bytes: r.dados.length, triangulos: r.triangulos, medidas: r.medidas, nomeArquivo: arquivo.name });
+        for (let i = 0; i < partes; i++) {
+            progresso(`Enviando modelo… ${Math.round((i / partes) * 100)}%`);
+            await api('PUT', `/admin/modelos/${id}/${i}`, { dados: paraBase64(r.dados.subarray(i * TAM, (i + 1) * TAM)) });
+        }
+        const { modelo } = await api('POST', `/admin/modelos/${id}/concluir`);
+        ed.novosModelos = [...(ed.novosModelos || []), id];
+        ed.modelo = modelo;
+        if (r.simplificado) toast(`Modelo otimizado: ${r.triangulosOriginais.toLocaleString('pt-BR')} → ${r.triangulos.toLocaleString('pt-BR')} triângulos`);
+        else toast('Modelo 3D enviado ✦');
+        if (editor === ed && !$('#ed-dim').value.trim() && r.medidas) {
+            const [l, a, p] = r.medidas;
+            if (a > 0 && a < 2000) $('#ed-dim').value = `${String(Math.round(a) / 10).replace('.', ',')} cm de altura`;
+        }
+    } catch (e) {
+        toast(e.message || 'Não consegui processar este arquivo', true);
+    }
+    ed.enviandoModelo = null;
+    if (editor === ed) desenharModelo();
+}
+
+// ══════════ FILAMENTOS E CORES ══════════
+
+const VISUAIS = { fosco: 'Fosco', seda: 'Seda / metalizado', translucido: 'Translúcido' };
+
+function renderFilamentos() {
+    const { filamentos, cores, pecas } = D();
+    $('#conteudo').innerHTML = `
+        <div class="cabeca"><div><h1>Filamentos e cores</h1><p>Cada tipo de filamento tem suas cores e características. O preço de cada peça é definido por tipo.</p></div>
+            <button class="botao botao-ouro" type="button" id="novo-tipo">+ Novo tipo</button></div>
+        ${filamentos.length ? filamentos.map((f, i) => {
+            const suas = cores.filter(c => c.tipoId === f.id);
+            const usos = pecas.filter(p => (p.tipos || []).includes(f.id)).length;
+            return `
+            <section class="tipo-admin">
+                <div class="tipo-admin-cabeca">
+                    <div><h2>${esc(f.nome)}</h2><small>${esc(VISUAIS[f.visual] || '')} · ${suas.length} cores · usado em ${usos} peça${usos === 1 ? '' : 's'}</small></div>
+                    <div class="acoes">
+                        ${botoesOrdem('filamentos', f, i, filamentos.length)}
+                        <button type="button" class="botao-icone" data-editar-tipo="${esc(f.id)}" aria-label="Editar tipo">✏️</button>
+                        <button type="button" class="botao-icone perigo" data-excluir-tipo="${esc(f.id)}" aria-label="Excluir tipo">🗑️</button>
+                    </div>
+                </div>
+                ${f.descricao ? `<p class="dica">${esc(f.descricao)}</p>` : ''}
+                <div class="grade-cores">
+                    ${suas.map(c => `
+                        <div class="cor-item ${c.disponivel === false ? 'indisponivel' : ''}">
+                            <div class="cor-amostra ${f.visual}" style="background:${fundoCor(c)}" data-editar-cor="${esc(c.id)}" title="Editar"></div>
+                            <div><strong>${esc(c.nome)}</strong><small>${c.disponivel === false ? 'Em falta' : 'Disponível'}</small></div>
+                            <div class="acoes">
+                                <label class="interruptor" title="Disponível"><input type="checkbox" data-disp-cor="${esc(c.id)}" ${c.disponivel !== false ? 'checked' : ''}><span class="trilho"></span></label>
+                                <span><button type="button" class="botao-icone" data-editar-cor="${esc(c.id)}" aria-label="Editar">✏️</button><button type="button" class="botao-icone perigo" data-excluir-cor="${esc(c.id)}" aria-label="Excluir">🗑️</button></span>
+                            </div>
+                        </div>`).join('')}
+                    <button type="button" class="foto-add cor-add" data-nova-cor="${esc(f.id)}"><span>+</span>Nova cor</button>
+                </div>
+            </section>`;
+        }).join('') : '<div class="vazio"><strong>Nenhum tipo de filamento</strong>Crie tipos como “Padrão (PLA)”, “Seda” e “PETG”.</div>'}`;
+    const raiz = $('#conteudo');
+    $('#novo-tipo').addEventListener('click', () => editarTipo(null));
+    $$('[data-editar-tipo]', raiz).forEach(b => b.addEventListener('click', () => editarTipo(filamentos.find(f => f.id === b.dataset.editarTipo))));
+    $$('[data-excluir-tipo]', raiz).forEach(b => b.addEventListener('click', () => { const f = filamentos.find(x => x.id === b.dataset.excluirTipo); excluir('filamentos', f, f.nome); }));
+    $$('[data-nova-cor]', raiz).forEach(b => b.addEventListener('click', () => editarCor(null, b.dataset.novaCor)));
+    $$('[data-editar-cor]', raiz).forEach(b => b.addEventListener('click', () => editarCor(cores.find(c => c.id === b.dataset.editarCor))));
+    $$('[data-excluir-cor]', raiz).forEach(b => b.addEventListener('click', () => { const c = cores.find(x => x.id === b.dataset.excluirCor); excluir('cores', c, c.nome); }));
+    $$('[data-disp-cor]', raiz).forEach(i => i.addEventListener('change', async () => {
+        const c = cores.find(x => x.id === i.dataset.dispCor);
+        try { const r = await api('PUT', `/admin/cores/${c.id}`, { ...c, disponivel: i.checked }); Object.assign(c, r.item); renderFilamentos(); toast(i.checked ? `${c.nome}: disponível` : `${c.nome}: em falta (some do site)`); }
+        catch (e) { toast(e.message, true); i.checked = !i.checked; }
+    }));
+    ligarOrdem(raiz);
+}
+
+function seletorNota(id, rotulo, valor) {
+    return `<div class="campo"><label for="${id}">${rotulo}</label><select id="${id}"><option value="">—</option>${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${valor === n ? 'selected' : ''}>${'●'.repeat(n)}${'○'.repeat(5 - n)}</option>`).join('')}</select></div>`;
+}
+
+function editarTipo(tipo) {
+    const t = tipo || { visual: 'fosco' };
+    abrirEditor({
+        titulo: tipo ? 'Editar tipo de filamento' : 'Novo tipo de filamento',
+        html: `
+            <div class="campo"><label for="ed-nome">Nome *</label><input type="text" id="ed-nome" maxlength="60" value="${esc(t.nome)}" placeholder="Ex.: Seda / Metalizado"></div>
+            <div class="campo"><label for="ed-desc">Descrição para o cliente</label><textarea id="ed-desc" maxlength="500" rows="3" placeholder="O que esse filamento tem de especial?">${esc(t.descricao)}</textarea></div>
+            <div class="campo"><label for="ed-visual">Aparência no modelo 3D</label>
+                <select id="ed-visual">${Object.entries(VISUAIS).map(([k, n]) => `<option value="${k}" ${t.visual === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+                <span class="dica">Define como a peça aparece no visualizador 3D: fosca, brilhante metalizada ou translúcida.</span>
+            </div>
+            <div class="duplo">${seletorNota('ed-dur', 'Durabilidade', t.durabilidade)}${seletorNota('ed-bri', 'Brilho', t.brilho)}</div>
+            <div class="duplo">${seletorNota('ed-tra', 'Transparência', t.transparencia)}${seletorNota('ed-res', 'Resistência ao calor', t.resistencia)}</div>`,
+        aoSalvar: async () => {
+            const corpo = { nome: $('#ed-nome').value, descricao: $('#ed-desc').value, visual: $('#ed-visual').value, durabilidade: $('#ed-dur').value, brilho: $('#ed-bri').value, transparencia: $('#ed-tra').value, resistencia: $('#ed-res').value };
+            const r = tipo ? await api('PUT', `/admin/filamentos/${tipo.id}`, corpo) : await api('POST', '/admin/filamentos', corpo);
+            if (tipo) Object.assign(tipo, r.item); else D().filamentos.push(r.item);
+            toast('Filamento salvo');
+        }
+    });
+}
+
+function editarCor(cor, tipoInicial) {
+    const { filamentos } = D();
+    const c = cor || { hex: '#d9ab4f', disponivel: true, tipoId: tipoInicial };
+    abrirEditor({
+        titulo: cor ? 'Editar cor' : 'Nova cor',
+        html: `
+            <div class="cor-amostra" id="ed-previa" style="height:90px;background:${fundoCor(c)}"></div>
+            <div class="campo"><label for="ed-tipo">Tipo de filamento *</label>
+                <select id="ed-tipo">${filamentos.map(f => `<option value="${esc(f.id)}" ${c.tipoId === f.id ? 'selected' : ''}>${esc(f.nome)}</option>`).join('')}</select>
+            </div>
+            <div class="campo"><label for="ed-nome">Nome da cor *</label><input type="text" id="ed-nome" maxlength="60" value="${esc(c.nome)}" placeholder="Ex.: Dourado seda"></div>
+            <div class="campo"><label for="ed-hex">Cor</label>
+                <div class="seletor-cor"><input type="color" id="ed-hex-picker" value="${esc(c.hex)}" aria-label="Escolher cor"><input type="text" id="ed-hex" value="${esc(c.hex)}" maxlength="7"></div>
+            </div>
+            <label class="interruptor"><input type="checkbox" id="ed-bicolor" ${c.hex2 ? 'checked' : ''}><span class="trilho"></span><span>Duas cores (bicolor / degradê)</span></label>
+            <div class="campo" id="bloco-hex2" ${c.hex2 ? '' : 'hidden'}><label for="ed-hex2">Segunda cor</label>
+                <div class="seletor-cor"><input type="color" id="ed-hex2-picker" value="${esc(c.hex2 || '#ffffff')}" aria-label="Escolher segunda cor"><input type="text" id="ed-hex2" value="${esc(c.hex2 || '#ffffff')}" maxlength="7"></div>
+            </div>
+            <label class="interruptor"><input type="checkbox" id="ed-disp" ${c.disponivel !== false ? 'checked' : ''}><span class="trilho"></span><span>Disponível<small>Desligue quando o filamento acabar — some do site sem perder o cadastro</small></span></label>`,
+        aoAbrir: () => {
+            const previa = () => { $('#ed-previa').style.background = fundoCor({ hex: $('#ed-hex').value, hex2: $('#ed-bicolor').checked ? $('#ed-hex2').value : null }); };
+            const ligar = (picker, texto) => {
+                $(picker).addEventListener('input', () => { $(texto).value = $(picker).value; previa(); });
+                $(texto).addEventListener('input', () => { if (/^#[0-9a-f]{6}$/i.test($(texto).value)) { $(picker).value = $(texto).value; previa(); } });
+            };
+            ligar('#ed-hex-picker', '#ed-hex'); ligar('#ed-hex2-picker', '#ed-hex2');
+            $('#ed-bicolor').addEventListener('change', () => { $('#bloco-hex2').hidden = !$('#ed-bicolor').checked; previa(); });
+        },
+        aoSalvar: async () => {
+            const corpo = { tipoId: $('#ed-tipo').value, nome: $('#ed-nome').value, hex: $('#ed-hex').value, hex2: $('#ed-bicolor').checked ? $('#ed-hex2').value : null, disponivel: $('#ed-disp').checked };
+            const r = cor ? await api('PUT', `/admin/cores/${cor.id}`, corpo) : await api('POST', '/admin/cores', corpo);
+            if (cor) Object.assign(cor, r.item); else D().cores.push(r.item);
+            toast('Cor salva');
+        }
+    });
+}
+
+// ══════════ USUÁRIOS ══════════
+
+let filtroUsuarios = '';
+async function renderUsuarios() {
+    $('#conteudo').innerHTML = '<div class="cabeca"><div><h1>Usuários</h1><p>Carregando…</p></div></div>';
+    let usuarios;
+    try { usuarios = (await api('GET', '/admin/usuarios')).usuarios; } catch (e) { $('#conteudo').innerHTML = `<div class="vazio">${esc(e.message)}</div>`; return; }
+    if (estado.aba !== 'usuarios') return;
+    const lista = filtroUsuarios ? usuarios.filter(u => normalizar([u.nome, u.email, u.cidade, u.whatsapp].join(' ')).includes(normalizar(filtroUsuarios))) : usuarios;
+    const data = (iso) => iso ? new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: '2-digit' }) : '—';
+    $('#conteudo').innerHTML = `
+        <div class="cabeca"><div><h1>Usuários</h1><p>${usuarios.filter(u => u.papel === 'cliente').length} clientes · ${usuarios.filter(u => u.papel === 'admin').length} da equipe</p></div></div>
+        <div class="aviso">🔒 Clientes só conseguem ver as peças, pedir orçamentos e mexer nos próprios dados. Só contas da <strong>equipe</strong> entram neste painel.</div>
+        <div class="ferramentas"><input type="search" id="busca-usuarios" placeholder="Buscar por nome, e-mail, cidade…" value="${esc(filtroUsuarios)}"></div>
+        <div class="lista">${lista.map(u => `
+            <div class="linha ${u.bloqueado ? 'apagada' : ''}">
+                <div class="miniatura" style="font-style:normal;font-size:1rem">${esc((u.nome || '?')[0].toUpperCase())}</div>
+                <div class="linha-info" style="cursor:default">
+                    <strong>${esc(u.nome)}</strong>
+                    <small>${esc(u.email)}${u.whatsapp ? ' · ' + esc(formatarTel(u.whatsapp)) : ''}${u.cidade ? ' · ' + esc(u.cidade) + '/' + esc(u.uf || '') : ''}</small>
+                    <div class="etiquetas">
+                        <span class="etq ${u.papel === 'admin' ? 'ouro-e' : ''}">${u.papel === 'admin' ? 'Equipe' : 'Cliente'}</span>
+                        ${u.bloqueado ? '<span class="etq vermelha">Bloqueado</span>' : ''}
+                        ${u.totpAtivo ? '<span class="etq verde">2FA</span>' : ''}
+                        <span class="etq">${u.pedidos} pedido${u.pedidos === 1 ? '' : 's'}</span>
+                        <span class="etq">Desde ${data(u.criadoEm)}</span>
+                        <span class="etq">Último acesso ${data(u.ultimoAcesso)}</span>
+                    </div>
+                </div>
+                ${u.senhaPeloPainel || u.id === D().eu.id ? '<div class="acoes"><span class="dica">Sua conta</span></div>' : `
+                <div class="acoes">
+                    ${u.whatsapp ? `<a class="botao-icone" href="https://wa.me/${u.whatsapp.length <= 11 ? '55' : ''}${esc(u.whatsapp)}" target="_blank" rel="noopener" title="WhatsApp" aria-label="WhatsApp">💬</a>` : ''}
+                    <button type="button" class="botao-icone" data-senha-temp="${esc(u.id)}" title="Gerar senha temporária" aria-label="Gerar senha temporária">🔑</button>
+                    <button type="button" class="botao-icone" data-bloquear="${esc(u.id)}" title="${u.bloqueado ? 'Desbloquear' : 'Bloquear'}" aria-label="${u.bloqueado ? 'Desbloquear' : 'Bloquear'}">${u.bloqueado ? '🔓' : '⛔'}</button>
+                    <button type="button" class="botao-icone" data-papel="${esc(u.id)}" title="${u.papel === 'admin' ? 'Tirar da equipe' : 'Tornar da equipe'}" aria-label="Mudar papel">${u.papel === 'admin' ? '👤' : '⭐'}</button>
+                    <button type="button" class="botao-icone perigo" data-excluir-usuario="${esc(u.id)}" title="Excluir" aria-label="Excluir">🗑️</button>
+                </div>`}
+            </div>`).join('') || '<div class="vazio">Nenhum usuário encontrado.</div>'}</div>`;
+    const raiz = $('#conteudo');
+    let t;
+    $('#busca-usuarios').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(async () => { filtroUsuarios = e.target.value.trim(); await renderUsuarios(); const b = $('#busca-usuarios'); b.focus(); b.setSelectionRange(b.value.length, b.value.length); }, 300); });
+    const achar = (id) => usuarios.find(u => u.id === id);
+    $$('[data-bloquear]', raiz).forEach(b => b.addEventListener('click', async () => {
+        const u = achar(b.dataset.bloquear);
+        if (!await confirmar(u.bloqueado ? `Desbloquear ${u.nome}?` : `Bloquear ${u.nome}? A pessoa é desconectada na hora e não consegue mais entrar.`)) return;
+        try { await api('PATCH', `/admin/usuarios/${u.id}`, { bloqueado: !u.bloqueado }); toast(u.bloqueado ? 'Desbloqueado' : 'Bloqueado'); renderUsuarios(); } catch (e) { toast(e.message, true); }
+    }));
+    $$('[data-papel]', raiz).forEach(b => b.addEventListener('click', async () => {
+        const u = achar(b.dataset.papel);
+        const novo = u.papel === 'admin' ? 'cliente' : 'admin';
+        if (!await confirmar(novo === 'admin' ? `Dar acesso TOTAL ao painel para ${u.nome}? Ela poderá mudar peças, preços e ver dados de clientes.` : `Tirar ${u.nome} da equipe?`)) return;
+        try { await api('PATCH', `/admin/usuarios/${u.id}`, { papel: novo }); toast('Papel alterado'); renderUsuarios(); } catch (e) { toast(e.message, true); }
+    }));
+    $$('[data-senha-temp]', raiz).forEach(b => b.addEventListener('click', async () => {
+        const u = achar(b.dataset.senhaTemp);
+        if (!await confirmar(`Gerar uma senha temporária para ${u.nome}? A senha atual deixa de funcionar.`)) return;
+        try {
+            const r = await api('POST', `/admin/usuarios/${u.id}/senha-temporaria`);
+            const msg = `Olá, ${u.nome.split(' ')[0]}! Aqui é da Gallad 3D. Sua senha temporária do site é: ${r.senhaTemporaria} — ao entrar, você vai criar uma senha nova.`;
+            abrirEditor({
+                titulo: 'Senha temporária', html: `
+                    <p>Envie esta senha para <strong>${esc(u.nome)}</strong>. Ela só aparece agora.</p>
+                    <div class="senha-temp" id="senha-temp">${esc(r.senhaTemporaria)}</div>
+                    ${u.whatsapp ? `<a class="botao botao-whats" href="https://wa.me/${u.whatsapp.length <= 11 ? '55' : ''}${esc(u.whatsapp)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Enviar pelo WhatsApp</a>` : ''}`,
+                aoSalvar: async () => {}
+            });
+            $('#btn-salvar').textContent = 'Fechar';
+        } catch (e) { toast(e.message, true); }
+    }));
+    $$('[data-excluir-usuario]', raiz).forEach(b => b.addEventListener('click', async () => {
+        const u = achar(b.dataset.excluirUsuario);
+        if (!await confirmar(`Excluir a conta de ${u.nome} e todos os pedidos dela? Isso não pode ser desfeito.`)) return;
+        try { await api('DELETE', `/admin/usuarios/${u.id}`); toast('Usuário excluído'); await recarregar(); } catch (e) { toast(e.message, true); }
+    }));
 }
 
 // ══════════ PEDIDOS ══════════
@@ -373,9 +812,11 @@ function renderPedidos() {
                     <div><strong>${esc(o.nome)}</strong><small>${dataHora(o.criadoEm)} · ${esc(formatarTel(o.whatsapp))}${o.email ? ' · ' + esc(o.email) : ''}</small></div>
                     <span class="etq ${STATUS_PEDIDO[o.status][1]}">${STATUS_PEDIDO[o.status][0]}</span>
                 </div>
-                ${(o.pecaNome || o.cor || o.quantidade) ? `<div class="pedido-dados">
+                ${(o.pecaNome || o.cor || o.quantidade || o.filamento || o.cidade) ? `<div class="pedido-dados">
                     ${o.pecaNome ? `<span>Peça: <b>${esc(o.pecaNome)}</b></span>` : ''}
+                    ${o.filamento ? `<span>Filamento: <b>${esc(o.filamento)}</b></span>` : ''}
                     ${o.cor ? `<span>Cor: <b>${esc(o.cor)}</b></span>` : ''}
+                    ${o.cidade ? `<span>Cidade: <b>${esc(o.cidade)}</b></span>` : ''}
                     ${o.quantidade ? `<span>Quantidade: <b>${esc(o.quantidade)}</b></span>` : ''}
                 </div>` : ''}
                 <div class="pedido-desc">${esc(o.descricao)}</div>
@@ -400,68 +841,6 @@ function renderPedidos() {
         catch (e) { toast(e.message, true); }
     }));
     $$('[data-excluir-pedido]', raiz).forEach(b => b.addEventListener('click', () => { const o = todos.find(x => x.id === b.dataset.excluirPedido); excluir('orcamentos', o, `pedido de ${o.nome}`); }));
-}
-
-// ══════════ CORES ══════════
-
-function renderCores() {
-    const { cores, pecas } = D();
-    const uso = (id) => pecas.filter(p => (p.cores || []).includes(id)).length;
-    $('#conteudo').innerHTML = `
-        <div class="cabeca"><div><h1>Cores</h1><p>Os filamentos que vocês têm. Aparecem no site em “Escolha a sua cor” e em cada peça.</p></div>
-            <button class="botao botao-ouro" type="button" id="nova-cor">+ Nova cor</button></div>
-        ${cores.length ? `<div class="grade-cores">${cores.map((c, i) => `
-            <div class="cor-item ${c.disponivel === false ? 'indisponivel' : ''}">
-                <div class="cor-amostra" style="background:${fundoCor(c)}" data-editar-cor="${esc(c.id)}" title="Editar"></div>
-                <div><strong>${esc(c.nome)}</strong><small>${esc([c.acabamento, c.disponivel === false ? 'Em falta' : null, `${uso(c.id)} peça${uso(c.id) === 1 ? '' : 's'}`].filter(Boolean).join(' · '))}</small></div>
-                <div class="acoes">
-                    <span>${botoesOrdem('cores', c, i, cores.length)}</span>
-                    <span>
-                        <button type="button" class="botao-icone" data-editar-cor="${esc(c.id)}" aria-label="Editar">✏️</button>
-                        <button type="button" class="botao-icone perigo" data-excluir-cor="${esc(c.id)}" aria-label="Excluir">🗑️</button>
-                    </span>
-                </div>
-            </div>`).join('')}</div>` : '<div class="vazio"><strong>Nenhuma cor ainda</strong>Toque em “+ Nova cor”.</div>'}`;
-    const raiz = $('#conteudo');
-    $('#nova-cor').addEventListener('click', () => editarCor(null));
-    $$('[data-editar-cor]', raiz).forEach(b => b.addEventListener('click', () => editarCor(cores.find(c => c.id === b.dataset.editarCor))));
-    $$('[data-excluir-cor]', raiz).forEach(b => b.addEventListener('click', () => { const c = cores.find(x => x.id === b.dataset.excluirCor); excluir('cores', c, c.nome); }));
-    ligarOrdem(raiz);
-}
-
-function editarCor(cor) {
-    const c = cor || { hex: '#d9ab4f', disponivel: true };
-    abrirEditor({
-        titulo: cor ? 'Editar cor' : 'Nova cor',
-        html: `
-            <div class="cor-amostra" id="ed-previa" style="height:90px;background:${fundoCor(c)}"></div>
-            <div class="campo"><label for="ed-nome">Nome da cor *</label><input type="text" id="ed-nome" maxlength="60" value="${esc(c.nome)}" placeholder="Ex.: Rosa pink"></div>
-            <div class="campo"><label for="ed-hex">Cor</label>
-                <div class="seletor-cor"><input type="color" id="ed-hex-picker" value="${esc(c.hex)}" aria-label="Escolher cor"><input type="text" id="ed-hex" value="${esc(c.hex)}" maxlength="7"></div>
-            </div>
-            <label class="interruptor"><input type="checkbox" id="ed-bicolor" ${c.hex2 ? 'checked' : ''}><span class="trilho"></span><span>Duas cores (bicolor / degradê)</span></label>
-            <div class="campo" id="bloco-hex2" ${c.hex2 ? '' : 'hidden'}><label for="ed-hex2">Segunda cor</label>
-                <div class="seletor-cor"><input type="color" id="ed-hex2-picker" value="${esc(c.hex2 || '#ffffff')}" aria-label="Escolher segunda cor"><input type="text" id="ed-hex2" value="${esc(c.hex2 || '#ffffff')}" maxlength="7"></div>
-            </div>
-            <div class="campo"><label for="ed-acab">Acabamento (opcional)</label><input type="text" id="ed-acab" maxlength="40" list="lista-acab" value="${esc(c.acabamento)}" placeholder="Ex.: Seda"><datalist id="lista-acab">${ACABAMENTOS.map(a => `<option value="${a}">`).join('')}</datalist></div>
-            <label class="interruptor"><input type="checkbox" id="ed-disp" ${c.disponivel !== false ? 'checked' : ''}><span class="trilho"></span><span>Disponível<small>Desligue quando o filamento acabar — some do site sem perder o cadastro</small></span></label>`,
-        aoAbrir: () => {
-            const ligar = (picker, texto) => {
-                $(picker).addEventListener('input', () => { $(texto).value = $(picker).value; previa(); });
-                $(texto).addEventListener('input', () => { if (/^#[0-9a-f]{6}$/i.test($(texto).value)) { $(picker).value = $(texto).value; previa(); } });
-            };
-            const previa = () => { $('#ed-previa').style.background = fundoCor({ hex: $('#ed-hex').value, hex2: $('#ed-bicolor').checked ? $('#ed-hex2').value : null }); };
-            ligar('#ed-hex-picker', '#ed-hex');
-            ligar('#ed-hex2-picker', '#ed-hex2');
-            $('#ed-bicolor').addEventListener('change', () => { $('#bloco-hex2').hidden = !$('#ed-bicolor').checked; previa(); });
-        },
-        aoSalvar: async () => {
-            const corpo = { nome: $('#ed-nome').value, hex: $('#ed-hex').value, hex2: $('#ed-bicolor').checked ? $('#ed-hex2').value : null, acabamento: $('#ed-acab').value, disponivel: $('#ed-disp').checked };
-            const r = cor ? await api('PUT', `/admin/cores/${cor.id}`, corpo) : await api('POST', '/admin/cores', corpo);
-            if (cor) Object.assign(cor, r.item); else D().cores.push(r.item);
-            toast('Cor salva');
-        }
-    });
 }
 
 // ══════════ CATEGORIAS, DEPOIMENTOS, PERGUNTAS (listas simples) ══════════
@@ -579,6 +958,23 @@ function renderConfig() {
                 <div class="duplo">${campo('cfg-nome', 'Nome da empresa', c.nomeEmpresa, { max: 60 })}${campo('cfg-slogan', 'Slogan', c.slogan, { max: 120 })}</div>
             </section>
             <section class="secao-form">
+                <h3>Acesso ao site</h3>
+                <label class="interruptor"><input type="checkbox" id="cfg-exigir" ${c.exigirLogin ? 'checked' : ''}><span class="trilho"></span><span>Exigir login para ver o site<small>Ligado: só quem tem conta vê as peças. Desligado: qualquer pessoa vê o portfólio (melhor para Google e Instagram) e o login é pedido só na hora do orçamento.</small></span></label>
+            </section>
+            <section class="secao-form">
+                <h3>🎨 Cores</h3>
+                <p>Quais cores existem hoje vocês controlam na aba “Filamentos” (cada cor tem o botão de disponível). Aqui vocês decidem o que o cliente vê.</p>
+                <label class="interruptor"><input type="checkbox" id="cfg-mostrarcores" ${c.mostrarCores !== false ? 'checked' : ''}><span class="trilho"></span><span>Mostrar as cores ao público<small>Desligado: o site não mostra nenhuma cor — nem na seção de filamentos, nem nas peças. A cor é combinada no WhatsApp.</small></span></label>
+                <label class="interruptor"><input type="checkbox" id="cfg-escolhacor" ${c.clienteEscolheCor !== false ? 'checked' : ''}><span class="trilho"></span><span>Cliente pode escolher a cor no pedido<small>Desligado: o cliente vê as cores disponíveis, mas não escolhe na página da peça. Dá para desligar também só em algumas peças (no editor da peça).</small></span></label>
+            </section>
+            <section class="secao-form">
+                <h3>🎬 Abertura do site</h3>
+                <p>A peça que aparece sendo “impressa” quando o cliente rola a página. Funciona melhor com uma peça que tenha foto sem fundo.</p>
+                <div class="campo"><label for="cfg-heroi">Peça da abertura</label>
+                    <select id="cfg-heroi"><option value="">Automático (primeiro destaque com foto sem fundo)</option>${D().pecas.filter(p => p.recorte || (p.fotos || []).length).map(p => `<option value="${esc(p.id)}" ${c.heroPecaId === p.id ? 'selected' : ''}>${esc(p.nome)}${p.recorte ? '' : ' (sem foto sem fundo)'}</option>`).join('')}</select>
+                </div>
+            </section>
+            <section class="secao-form">
                 <h3>Contato</h3>
                 <div class="duplo">
                     ${campo('cfg-whats', 'WhatsApp com DDD', formatarTel(String(c.whatsapp || '').replace(/^55/, '')), { max: 20, tipo: 'tel', placeholder: '(47) 99621-1147' })}
@@ -642,6 +1038,10 @@ function renderConfig() {
             passos: passos.slice(0, 6).map((_, i) => ({ titulo: $(`#cfg-p${i}t`).value, texto: $(`#cfg-p${i}x`).value }))
         };
         if (logoTemp !== undefined) corpo.logoId = logoTemp;
+        corpo.exigirLogin = $('#cfg-exigir').checked;
+        corpo.mostrarCores = $('#cfg-mostrarcores').checked;
+        corpo.clienteEscolheCor = $('#cfg-escolhacor').checked;
+        corpo.heroPecaId = $('#cfg-heroi').value || null;
         try {
             const antigoLogo = c.logoId;
             const r = await api('PUT', '/admin/config', corpo);
@@ -758,8 +1158,10 @@ function resumoAparelho(ua) {
 
 let editor = null;
 
-function abrirEditor({ titulo, html, aoSalvar, aoAbrir, fotos = null, maxFotos = 12 }) {
-    editor = { aoSalvar, fotos: fotos ? [...fotos] : null, novas: new Set(), maxFotos, enviando: 0 };
+function abrirEditor({ titulo, html, aoSalvar, aoAbrir, fotos = null, maxFotos = 12, modelo = null }) {
+    if (editor) fecharEditor(true);
+    editor = { aoSalvar, fotos: fotos ? [...fotos] : null, novas: new Set(), maxFotos, enviando: 0, modelo, modeloOriginal: modelo, novosModelos: [] };
+    $('#btn-salvar').textContent = 'Salvar';
     $('#editor-titulo').textContent = titulo;
     $('#editor-corpo').innerHTML = html;
     $('#editor-erro').textContent = '';
@@ -816,6 +1218,13 @@ function fecharEditor(cancelado) {
     // Fotos enviadas nesta edição que não ficaram salvas são apagadas
     const ficaram = cancelado ? new Set() : new Set(editor.fotos || []);
     for (const id of editor.novas) if (!ficaram.has(id)) api('DELETE', `/admin/imagens/${id}`).catch(() => {});
+    // Quadros do giro e fotos sem fundo enviados e não usados
+    const extrasFicaram = cancelado ? new Set() : new Set([...(editor.giro || []), editor.recorte].filter(Boolean));
+    for (const id of editor.extras || []) if (!extrasFicaram.has(id)) api('DELETE', `/admin/imagens/${id}`).catch(() => {});
+    // Modelos 3D enviados e não usados são apagados (o servidor só apaga se nenhuma peça usar)
+    const modeloFicou = !cancelado && editor.modelo ? editor.modelo.id : null;
+    for (const id of editor.novosModelos || []) if (id !== modeloFicou) api('DELETE', `/admin/modelos/${id}`).catch(() => {});
+    if (visorAdmin) { visorAdmin.destruir(); visorAdmin = null; }
     editor = null;
     $('#gaveta').hidden = true;
     document.body.classList.remove('travado');
@@ -827,7 +1236,7 @@ function iniciarEditor() {
     $('#form-editor').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!editor) return;
-        if (editor.enviando) { $('#editor-erro').textContent = 'Espere as fotos terminarem de enviar.'; return; }
+        if (editor.enviando || editor.enviandoModelo || editor.extraindo || editor.enviandoRecorte) { $('#editor-erro').textContent = 'Espere o envio terminar.'; return; }
         const btn = $('#btn-salvar');
         btn.disabled = true; btn.textContent = 'Salvando…';
         $('#editor-erro').textContent = '';

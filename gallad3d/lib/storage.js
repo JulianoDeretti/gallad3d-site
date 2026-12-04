@@ -73,7 +73,18 @@ function criarMotorRedis() {
             return Number(j[1] && j[1].result) || 0;
         },
         async obterJSON(nome) { const v = await cmd('GET', `${P}x:${nome}`); try { return v ? JSON.parse(v) : null; } catch { return null; } },
-        async salvarJSON(nome, valor) { await cmd('SET', `${P}x:${nome}`, JSON.stringify(valor)); }
+        async salvarJSON(nome, valor, ttlSeg) {
+            if (ttlSeg) await cmd('SET', `${P}x:${nome}`, JSON.stringify(valor), 'EX', String(ttlSeg));
+            else await cmd('SET', `${P}x:${nome}`, JSON.stringify(valor));
+        },
+        async apagarJSON(nome) { await cmd('DEL', `${P}x:${nome}`); },
+        // Arquivos grandes (modelos 3D) em pedaços
+        async salvarParte(id, n, base64) { await cmd('SET', `${P}mdl:${id}:${n}`, base64); },
+        async obterParte(id, n) { return await cmd('GET', `${P}mdl:${id}:${n}`); },
+        async apagarModelo(id, partes) {
+            const chaves = Array.from({ length: Math.max(1, partes || 12) }, (_, i) => `${P}mdl:${id}:${i}`);
+            await cmd('DEL', ...chaves);
+        }
     };
 }
 
@@ -109,8 +120,17 @@ function criarMotorArquivo() {
             gravar(d);
             return d.limites[chave].n;
         },
-        async obterJSON(nome) { const d = ler(); return (d.extras || {})[nome] || null; },
-        async salvarJSON(nome, v) { const d = ler(); d.extras = d.extras || {}; d.extras[nome] = v; gravar(d); }
+        async obterJSON(nome) {
+            const d = ler(); const x = (d.extras || {})[nome];
+            if (!x) return null;
+            if (x.__expira && x.__expira < Date.now()) return null;
+            return x.__expira ? x.v : x;
+        },
+        async salvarJSON(nome, v, ttlSeg) { const d = ler(); d.extras = d.extras || {}; d.extras[nome] = ttlSeg ? { __expira: Date.now() + ttlSeg * 1000, v } : v; gravar(d); },
+        async apagarJSON(nome) { const d = ler(); if (d.extras) delete d.extras[nome]; gravar(d); },
+        async salvarParte(id, n, b64) { const d = ler(); d.modelos = d.modelos || {}; d.modelos[`${id}:${n}`] = b64; gravar(d); },
+        async obterParte(id, n) { return (ler().modelos || {})[`${id}:${n}`] || null; },
+        async apagarModelo(id) { const d = ler(); for (const k of Object.keys(d.modelos || {})) if (k.startsWith(id + ':')) delete d.modelos[k]; gravar(d); }
     };
 }
 

@@ -1,0 +1,6 @@
+node_modules/
+dados.json
+dados.json.tmp
+.env*
+.vercel
+.DS_Store

@@ -8,7 +8,7 @@
     <meta name="theme-color" content="#08080a">
     <meta property="og:title" content="Gallad 3D — A nobreza de materializar ideias">
     <meta property="og:description" content="Impressão 3D em Jaraguá do Sul (SC): peças prontas, personalizadas e sob medida.">
-    <meta property="og:image" content="/icons/icon-512.png">
+    <meta property="og:image" content="/img/og.jpg">
     <meta property="og:type" content="website">
     <link rel="icon" href="/favicon.ico">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -33,21 +33,32 @@
 </head>
 <body>
 
+<div class="carregador" id="carregador" aria-hidden="true">
+    <div class="carregador-marca">
+        <svg viewBox="0 0 120 120" class="carregador-anel"><circle cx="60" cy="60" r="54"/></svg>
+        <img src="/img/gd.webp" alt="" width="120" height="120">
+    </div>
+    <div class="carregador-barra"><span id="carregador-barra"></span></div>
+    <p class="carregador-texto">Aquecendo o bico…</p>
+</div>
+
 <a class="pular" href="#pecas">Pular para as peças</a>
 
 <!-- ═══════════ CABEÇALHO ═══════════ -->
 <header class="topo" id="topo">
     <div class="container topo-linha">
         <a href="#inicio" class="marca" aria-label="Gallad 3D — início" id="marca">
-            <span class="marca-texto"><span class="prata">GALLAD</span><span class="ouro">3D</span></span>
+            <img src="/img/logo-gallad.webp" alt="Gallad 3D" class="logo-topo" width="900" height="200">
         </a>
         <nav class="menu" id="menu" aria-label="Seções do site">
             <a href="#pecas">Peças</a>
+            <a href="#filamentos">Filamentos</a>
             <a href="#sob-medida">Sob medida</a>
             <a href="#como-funciona">Como funciona</a>
             <a href="#sobre">Sobre</a>
             <a href="#duvidas">Dúvidas</a>
-            <a href="#" class="botao botao-ouro menu-cta" data-whats>Orçamento no WhatsApp</a>
+            <a href="/entrar" class="botao botao-contorno menu-cta" id="btn-conta">Entrar</a>
+            <a href="#" class="botao botao-ouro menu-cta" data-whats>WhatsApp</a>
         </nav>
         <button class="botao-menu" id="botao-menu" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu">
             <span></span><span></span><span></span>
@@ -55,74 +66,87 @@
     </div>
 </header>
 
-<main>
-    <!-- ═══════════ HERÓI ═══════════ -->
-    <section class="heroi" id="inicio">
-        <div class="container heroi-grade">
-            <div class="heroi-texto">
+<!-- ═══════════ PORTÃO (login obrigatório) ═══════════ -->
+<section class="portao" id="portao" hidden>
+    <div class="portao-caixa">
+        <img src="/img/gd.webp" alt="" class="portao-gd" width="320" height="320">
+        <img src="/img/logo-gallad.webp" alt="Gallad 3D" class="portao-logo" width="900" height="200">
+        <p class="slogan" data-cfg="slogan">A nobreza de materializar ideias.</p>
+        <p class="portao-texto">Impressão 3D em <span data-cfg="cidade">Jaraguá do Sul — SC</span>. Entre ou crie sua conta grátis para ver o portfólio completo, os modelos em 3D e pedir orçamentos.</p>
+        <div class="heroi-acoes" style="justify-content:center">
+            <a href="/entrar#criar" class="botao botao-ouro">Criar conta grátis</a>
+            <a href="/entrar" class="botao botao-contorno">Já tenho conta</a>
+        </div>
+        <a href="#" class="portao-whats" data-whats>Prefere conversar? Chame no WhatsApp →</a>
+    </div>
+</section>
+
+<main id="principal">
+    <!-- ═══════════ ABERTURA (rolagem cinematográfica) ═══════════ -->
+    <section class="cine" id="inicio" aria-label="Apresentação">
+        <div class="cine-palco">
+            <div class="cine-fundo" aria-hidden="true"><span class="cine-brilho"></span><span class="cine-grade"></span><span class="cine-particulas" id="cine-particulas"></span></div>
+
+            <div class="cine-intro" data-cena="intro">
+                <img src="/img/gd.webp" alt="" class="cine-gd" width="320" height="320">
                 <p class="rotulo"><span>Impressão 3D · <span data-cfg="cidade">Jaraguá do Sul — SC</span></span></p>
+                <p class="cine-slogan" data-cfg="slogan">A nobreza de materializar ideias.</p>
+            </div>
+
+            <figure class="cine-peca" id="cine-peca" aria-hidden="true">
+                <span class="cine-circulo"></span>
+                <span class="cine-fatias" id="cine-fatias"></span>
+                <img class="cine-real" id="cine-real" alt="" decoding="async">
+                <span class="cine-bico" id="cine-bico"><i></i></span>
+                <span class="cine-mesa"></span>
+            </figure>
+
+            <div class="cine-texto" data-cena="ideia">
+                <p class="rotulo">01 · A ideia</p>
+                <h2>Toda peça começa<br>com uma <em>ideia</em></h2>
+                <p>Um rascunho, uma foto, um sonho. A gente transforma em arquivo 3D e fatia em centenas de camadas.</p>
+            </div>
+            <div class="cine-texto" data-cena="camadas">
+                <p class="rotulo">02 · A impressão</p>
+                <h2>Camada por camada,<br><em>ganha forma</em></h2>
+                <p>Filamento derretido a mais de 200 °C, depositado em camadas finas como um fio de cabelo.</p>
+            </div>
+            <div class="cine-texto cine-final" data-cena="final">
+                <p class="rotulo">03 · O acabamento</p>
                 <h1 data-cfg="heroTitulo">Transformamos ideias em peças reais.</h1>
-                <p class="slogan" data-cfg="slogan">A nobreza de materializar ideias.</p>
-                <p class="heroi-sub" data-cfg="heroTexto">Impressão 3D com acabamento de verdade: peças prontas, presentes personalizados, decoração, projetos sob medida e protótipos.</p>
+                <p data-cfg="heroTexto">Impressão 3D com acabamento de verdade: peças prontas, presentes personalizados, decoração, projetos sob medida e protótipos.</p>
                 <div class="heroi-acoes">
                     <a href="#pecas" class="botao botao-ouro">Ver as peças</a>
                     <a href="#sob-medida" class="botao botao-contorno">Tenho uma ideia</a>
                 </div>
-                <ul class="heroi-selos">
-                    <li>✦ Peças prontas</li>
-                    <li>✦ Personalizadas</li>
-                    <li>✦ Projetos e protótipos</li>
-                </ul>
             </div>
 
-            <div class="impressora" aria-hidden="true">
-                <svg viewBox="0 0 400 420" class="impressora-svg">
-                    <defs>
-                        <linearGradient id="g-ouro" x1="0" y1="0" x2="1" y2="1">
-                            <stop offset="0" stop-color="#8a6420"/><stop offset=".45" stop-color="#f6dc96"/><stop offset=".62" stop-color="#c8932f"/><stop offset="1" stop-color="#fbe6a8"/>
-                        </linearGradient>
-                        <linearGradient id="g-prata" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0" stop-color="#f4f6f9"/><stop offset=".55" stop-color="#8d939b"/><stop offset="1" stop-color="#d9dde3"/>
-                        </linearGradient>
-                        <clipPath id="vaso">
-                            <path d="M150 360 C130 300 118 250 140 205 C155 175 150 150 165 120 L235 120 C250 150 245 175 260 205 C282 250 270 300 250 360 Z"/>
-                        </clipPath>
-                    </defs>
-                    <!-- estrutura -->
-                    <rect x="40" y="30" width="10" height="350" rx="3" fill="url(#g-prata)" opacity=".55"/>
-                    <rect x="350" y="30" width="10" height="350" rx="3" fill="url(#g-prata)" opacity=".55"/>
-                    <rect x="30" y="372" width="340" height="14" rx="4" fill="#1a1a1f" stroke="rgba(255,255,255,.12)"/>
-                    <!-- peça sendo impressa (camadas) -->
-                    <g clip-path="url(#vaso)">
-                        <rect x="100" y="120" width="200" height="240" fill="rgba(255,255,255,.03)"/>
-                        <g class="camadas"></g>
-                    </g>
-                    <path d="M150 360 C130 300 118 250 140 205 C155 175 150 150 165 120 L235 120 C250 150 245 175 260 205 C282 250 270 300 250 360 Z" fill="none" stroke="rgba(246,220,150,.18)" stroke-dasharray="3 6"/>
-                    <!-- eixo e bico -->
-                    <g class="eixo">
-                        <rect x="45" y="0" width="310" height="8" rx="4" fill="url(#g-prata)" opacity=".7"/>
-                        <g class="bico">
-                            <rect x="-22" y="-14" width="44" height="30" rx="6" fill="#16161b" stroke="url(#g-prata)"/>
-                            <path d="M-8 16 L8 16 L3 28 L-3 28 Z" fill="url(#g-ouro)"/>
-                            <circle cx="0" cy="31" r="2.5" fill="#fbe6a8" class="brilho"/>
-                        </g>
-                    </g>
-                </svg>
-            </div>
+            <aside class="cine-regua" aria-hidden="true">
+                <span class="cine-regua-trilho"><i id="cine-regua-nivel"></i></span>
+                <span class="cine-regua-valor"><strong id="cine-camada">0</strong><small>camadas</small></span>
+                <span class="cine-regua-valor"><strong id="cine-altura">0,0</strong><small>mm</small></span>
+            </aside>
+            <a href="#pecas" class="cine-rolar" id="cine-rolar"><span>Role para imprimir</span><i></i></a>
+            <a href="#pecas" class="cine-pular">Pular introdução ↓</a>
         </div>
     </section>
 
     <div class="faixa" aria-hidden="true"><div class="faixa-trilho" id="faixa"></div></div>
 
-    <!-- ═══════════ DESTAQUES ═══════════ -->
-    <section class="secao" id="destaques-secao" hidden>
-        <div class="container">
-            <div class="secao-cabeca">
-                <p class="rotulo">Destaques</p>
-                <h2>As queridinhas do <em>momento</em></h2>
-            </div>
-            <div class="carrossel" id="destaques"></div>
+    <!-- ═══════════ VITRINE (destaques) ═══════════ -->
+    <section class="vitrine" id="destaques-secao" hidden aria-label="Peças em destaque">
+        <svg class="onda onda-topo" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0h1440v38c-180 34-360 52-720 30S180 22 0 60z"/></svg>
+        <div class="container vitrine-cabeca">
+            <p class="rotulo">Destaques</p>
+            <h2>As queridinhas <em>do momento</em></h2>
         </div>
+        <div class="vitrine-palco" id="destaques" tabindex="0" aria-roledescription="carrossel"></div>
+        <div class="container vitrine-controles">
+            <button type="button" class="vitrine-seta" id="vitrine-ant" aria-label="Peça anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <div class="vitrine-pontos" id="vitrine-pontos"></div>
+            <button type="button" class="vitrine-seta" id="vitrine-prox" aria-label="Próxima peça"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
+        <svg class="onda onda-base" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 90h1440V40c-200-36-420-46-760-14S160 70 0 30z"/></svg>
     </section>
 
     <!-- ═══════════ PORTFÓLIO ═══════════ -->
@@ -131,7 +155,7 @@
             <div class="secao-cabeca">
                 <p class="rotulo">Portfólio</p>
                 <h2>Peças que já <em>ganharam forma</em></h2>
-                <p class="secao-sub">Todas podem ser feitas nas cores que você preferir. Toque em uma peça para ver os detalhes.</p>
+                <p class="secao-sub" id="pecas-sub">Toque em uma peça para girar em 3D e ver os detalhes.</p>
             </div>
 
             <div class="filtros">
@@ -152,15 +176,29 @@
         </div>
     </section>
 
+    <!-- ═══════════ OCASIÕES ═══════════ -->
+    <section class="ocasioes" id="ocasioes" hidden aria-label="Peças por ocasião">
+        <div class="ocasioes-fundo" id="ocasioes-fundo" aria-hidden="true"></div>
+        <div class="container ocasioes-grade">
+            <div>
+                <p class="rotulo">Para cada momento</p>
+                <h2>Uma peça para<br><em>cada ocasião</em></h2>
+                <p class="ocasioes-sub">Natal, setup gamer, fé, decoração… escolha o momento e veja o que já saiu das nossas impressoras.</p>
+                <div class="ocasioes-abas" id="ocasioes-abas" role="tablist" aria-label="Ocasiões"></div>
+            </div>
+            <div class="ocasioes-cartao" id="ocasioes-cartao" role="tabpanel" aria-live="polite"></div>
+        </div>
+    </section>
+
     <!-- ═══════════ CORES ═══════════ -->
-    <section class="secao secao-escura" id="cores-secao" hidden>
+    <section class="secao secao-escura" id="filamentos" hidden>
         <div class="container">
             <div class="secao-cabeca">
-                <p class="rotulo">Cores disponíveis</p>
-                <h2>Escolha a <em>sua cor</em></h2>
-                <p class="secao-sub">Os filamentos que temos hoje. Quer uma cor diferente? É só perguntar.</p>
+                <p class="rotulo">Filamentos e cores</p>
+                <h2>Cada material, <em>um acabamento</em></h2>
+                <p class="secao-sub">O preço de cada peça muda conforme o filamento. Veja as diferenças e as cores que temos hoje.</p>
             </div>
-            <div class="paleta" id="paleta"></div>
+            <div class="tipos-filamento" id="tipos-filamento"></div>
         </div>
     </section>
 
@@ -190,24 +228,23 @@
                 </ul>
             </div>
 
-            <form class="cartao orc-form" id="form-orcamento" novalidate>
-                <div class="campo-duplo">
-                    <div class="campo">
-                        <label for="orc-nome">Seu nome *</label>
-                        <input id="orc-nome" name="nome" required maxlength="80" autocomplete="name">
-                    </div>
-                    <div class="campo">
-                        <label for="orc-whats">WhatsApp com DDD *</label>
-                        <input id="orc-whats" name="whatsapp" required inputmode="tel" autocomplete="tel" placeholder="(47) 99999-9999">
-                    </div>
-                </div>
+            <div class="cartao orc-entrar" id="orc-entrar" hidden>
+                <div class="orc-sucesso-icone">✦</div>
+                <h3>Entre para pedir seu orçamento</h3>
+                <p>Com a conta, seus dados já vão preenchidos e você acompanha o andamento do pedido.</p>
+                <a href="/entrar?voltar=/%23sob-medida" class="botao botao-ouro botao-largo">Entrar ou criar conta</a>
+                <a href="#" class="botao botao-texto" data-whats>Ou fale direto no WhatsApp</a>
+            </div>
+
+            <form class="cartao orc-form" id="form-orcamento" novalidate hidden>
+                <div class="orc-quem" id="orc-quem"></div>
                 <div class="campo" id="orc-peca-bloco" hidden>
                     <label>Peça escolhida</label>
                     <div class="orc-peca" id="orc-peca"></div>
                 </div>
                 <div class="campo">
                     <label for="orc-desc">O que você precisa? *</label>
-                    <textarea id="orc-desc" name="descricao" rows="4" required maxlength="3000" placeholder="Ex.: 20 chaveiros com o logo da minha loja, em preto e dourado"></textarea>
+                    <textarea id="orc-desc" name="descricao" rows="4" required maxlength="3000" placeholder="Ex.: 20 chaveiros com o logo da minha loja, em preto e dourado seda"></textarea>
                 </div>
                 <div class="campo-duplo">
                     <div class="campo">
@@ -215,13 +252,9 @@
                         <input id="orc-qtd" name="quantidade" maxlength="30" inputmode="numeric" placeholder="1">
                     </div>
                     <div class="campo">
-                        <label for="orc-email">E-mail (opcional)</label>
-                        <input id="orc-email" name="email" type="email" maxlength="120" autocomplete="email">
+                        <label for="orc-link">Link de referência (opcional)</label>
+                        <input id="orc-link" name="link" type="url" maxlength="500" placeholder="https://…">
                     </div>
-                </div>
-                <div class="campo">
-                    <label for="orc-link">Link de referência ou do arquivo (opcional)</label>
-                    <input id="orc-link" name="link" type="url" maxlength="500" placeholder="https://…">
                 </div>
                 <div class="campo">
                     <span class="rotulo-campo">Foto de referência (opcional)</span>
@@ -232,13 +265,9 @@
                     <input type="file" id="orc-imagem" accept="image/*" class="oculto-visual">
                 </div>
                 <input type="text" name="site" class="armadilha" tabindex="-1" autocomplete="off" aria-hidden="true">
-                <label class="consentimento">
-                    <input type="checkbox" id="orc-consent">
-                    <span>Li e concordo com a <a href="/privacidade" target="_blank" rel="noopener">Política de Privacidade</a>. Meus dados serão usados só para responder este orçamento.</span>
-                </label>
                 <p class="form-erro" id="orc-erro" role="alert"></p>
                 <button type="submit" class="botao botao-ouro botao-largo" id="orc-enviar">Enviar pedido de orçamento</button>
-                <p class="form-nota">🔒 Respondemos pelo WhatsApp. Seus dados ficam protegidos e não são compartilhados.</p>
+                <p class="form-nota">🔒 Você acompanha o pedido em “Minha conta”. Respondemos pelo WhatsApp.</p>
             </form>
 
             <div class="cartao orc-sucesso" id="orc-sucesso" hidden>
@@ -255,7 +284,7 @@
     <section class="secao" id="sobre">
         <div class="container sobre-grade">
             <div class="sobre-marca" aria-hidden="true">
-                <div class="sobre-logo" id="sobre-logo"><span class="prata">GALLAD</span><span class="ouro">3D</span></div>
+                <div class="sobre-logo" id="sobre-logo"><img src="/img/gd.webp" alt="" width="320" height="320"></div>
                 <p class="sobre-lema" data-cfg="slogan">A nobreza de materializar ideias.</p>
             </div>
             <div>
@@ -301,10 +330,10 @@
     </section>
 </main>
 
-<footer class="rodape">
+<footer class="rodape" id="rodape">
     <div class="container rodape-linha">
         <div>
-            <div class="marca-texto pequeno"><span class="prata">GALLAD</span><span class="ouro">3D</span></div>
+            <img src="/img/logo-gallad.webp" alt="Gallad 3D" class="logo-rodape" width="900" height="200">
             <p data-cfg="slogan">A nobreza de materializar ideias.</p>
         </div>
         <p class="rodape-info">Impressão 3D · <span data-cfg="cidade">Jaraguá do Sul — SC</span><br>© <span id="ano"></span> <span data-cfg="nomeEmpresa">Gallad 3D</span> · <a href="/privacidade">Política de privacidade</a></p>
@@ -312,6 +341,7 @@
 </footer>
 
 <a href="#" class="whats-flutuante" data-whats aria-label="Falar no WhatsApp" target="_blank" rel="noopener">
+    <span class="whats-texto">Vamos falar sobre sua ideia</span>
     <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" stroke="none" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.7a10.7 10.7 0 0 1-5.5-1.5l-.4-.2-3.9 1 1-3.8-.2-.4A10.7 10.7 0 1 1 16 26.7zm5.9-8c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7 0a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.4 14.4 0 0 0 5.5 4.9c2 .9 2.8 1 3.9.8a3.3 3.3 0 0 0 2.2-1.5 2.7 2.7 0 0 0 .2-1.5c-.1-.2-.3-.3-.6-.4z"/></svg>
 </a>
 

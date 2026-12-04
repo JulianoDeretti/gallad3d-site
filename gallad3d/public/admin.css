@@ -214,3 +214,48 @@ img { display: block; max-width: 100%; }
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); opacity: 0; z-index: 900; background: var(--texto); color: var(--preto); font-weight: 700; padding: 12px 20px; border-radius: 999px; font-size: .9rem; transition: all var(--t); pointer-events: none; max-width: calc(100% - 40px); text-align: center; }
 .toast.visivel { opacity: 1; transform: translate(-50%, 0); }
 .toast.erro-t { background: var(--vermelho); color: #fff; }
+
+/* Logos oficiais */
+.login-gd { width: 120px; height: auto; margin: 0 auto; animation: girarGD 10s linear infinite; filter: drop-shadow(0 14px 30px rgba(217,171,79,.3)); }
+@keyframes girarGD { to { transform: rotateY(360deg); } }
+.login-logo { width: 260px; height: auto; margin: 0 auto 4px; }
+.logo-painel { height: 24px; width: auto; }
+.marca-texto.pequeno { align-items: center; }
+
+/* Preço por filamento */
+.precos-tipos { display: grid; gap: 10px; }
+.preco-tipo { display: grid; grid-template-columns: 1fr 170px; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--preto); border: 1px solid var(--borda); }
+@media (max-width: 480px) { .preco-tipo { grid-template-columns: 1fr; } }
+
+/* Filamentos */
+.tipo-admin { padding: 18px; border-radius: var(--raio); background: var(--sup); border: 1px solid var(--borda); margin-bottom: 14px; display: grid; gap: 12px; }
+.tipo-admin-cabeca { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.tipo-admin-cabeca h2 { font-size: 1.15rem; font-weight: 800; }
+.tipo-admin-cabeca small { color: var(--texto-2); font-size: .8rem; }
+.tipo-admin .cor-item { background: var(--preto); }
+.cor-amostra.seda { background-image: linear-gradient(130deg, transparent 25%, rgba(255,255,255,.5) 45%, transparent 62%) !important; background-blend-mode: screen; }
+.cor-amostra.translucido { opacity: .8; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35), inset 0 0 18px rgba(255,255,255,.3); }
+.cor-add { aspect-ratio: auto; min-height: 140px; }
+.cor-item .interruptor .trilho { width: 38px; height: 22px; }
+.cor-item .interruptor .trilho::after { width: 16px; height: 16px; }
+.cor-item .interruptor input:checked + .trilho::after { transform: translateX(16px); }
+
+/* Modelo 3D */
+.modelo-add { aspect-ratio: auto; min-height: 120px; gap: 6px; }
+.modelo-add small { color: var(--texto-3); font-weight: 600; }
+.visor-admin { height: 280px; border-radius: 12px; background: radial-gradient(circle at 50% 45%, rgba(217,171,79,.14), transparent 65%), #050506; border: 1px solid var(--borda); overflow: hidden; position: relative; touch-action: none; display: grid; place-items: center; }
+.visor-admin canvas { position: absolute; inset: 0; }
+.modelo-info { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .84rem; color: var(--texto-2); margin-top: 10px; }
+.modelo-info strong { color: var(--texto); }
+.modelo-info label.botao { cursor: pointer; }
+.modelo-status { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 12px; background: var(--preto); border: 1px dashed var(--borda-forte); color: var(--texto-2); font-size: .88rem; }
+.girador-mini { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--sup-3); border-top-color: var(--ouro); animation: girar 1s linear infinite; flex-shrink: 0; }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+.senha-temp { font-family: monospace; font-size: 1.6rem; letter-spacing: .08em; text-align: center; padding: 18px; border-radius: 12px; background: var(--preto); border: 1px dashed var(--ouro); color: var(--ouro-claro); user-select: all; }
+.login-gd { mix-blend-mode: screen; }
+
+/* Giro 360° e foto sem fundo */
+.giro-previa { width: 100%; max-width: 320px; aspect-ratio: 3 / 4; border-radius: 14px; overflow: hidden; background: #eeece8; cursor: ew-resize; touch-action: pan-y; margin-bottom: 10px; }
+.giro-previa img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.foto-xadrez { background: repeating-conic-gradient(#2a2a30 0 25%, #1c1c21 0 50%) 0 0 / 16px 16px; }

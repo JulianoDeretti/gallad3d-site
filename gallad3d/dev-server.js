@@ -14,6 +14,7 @@ servidor.disable('x-powered-by');
 servidor.use(aplicarCabecalhos);
 servidor.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], index: 'index.html' }));
 servidor.use(api);
+servidor.use((req, res) => res.status(404).sendFile(path.join(__dirname, 'public', '404.html')));
 servidor.listen(PORT, () => {
     console.log(`\n  GALLAD 3D  →  http://localhost:${PORT}`);
     console.log(`  Painel     →  http://localhost:${PORT}/admin   (senha: ${process.env.ADMIN_SENHA})`);

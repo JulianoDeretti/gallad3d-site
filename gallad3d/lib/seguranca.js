@@ -11,7 +11,8 @@ const CSP = [
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob:",
-    "connect-src 'self'",
+    "connect-src 'self' https://viacep.com.br",
+    "media-src 'self' blob:",
     "frame-ancestors 'none'",
     "form-action 'self'",
     "base-uri 'self'",
@@ -51,7 +52,7 @@ function lerCookies(req) {
     });
     return out;
 }
-const nomeCookie = (req) => ehHttps(req) ? '__Host-gallad_sessao' : 'gallad_sessao';
+const nomeCookie = (req) => ehHttps(req) ? '__Host-gallad_s' : 'gallad_s';
 
 function definirSessao(req, res, valor, maxAgeSeg) {
     const partes = [`${nomeCookie(req)}=${encodeURIComponent(valor)}`, 'Path=/', 'HttpOnly', 'SameSite=Strict', `Max-Age=${maxAgeSeg}`];
@@ -61,7 +62,7 @@ function definirSessao(req, res, valor, maxAgeSeg) {
 function apagarSessao(req, res) { definirSessao(req, res, '', 0); }
 function lerSessao(req) {
     const c = lerCookies(req);
-    return c['__Host-gallad_sessao'] || c['gallad_sessao'] || '';
+    return c['__Host-gallad_s'] || c['gallad_s'] || '';
 }
 
 // ─── Assinatura (HMAC) ───
@@ -84,6 +85,44 @@ function criarAssinador(segredo) {
         }
     };
 }
+
+// ─── Senhas: scrypt com sal aleatório (padrão recomendado; nunca guardamos a senha) ───
+const SCRYPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+function hashSenha(senha) {
+    return new Promise((ok, falha) => {
+        const sal = crypto.randomBytes(16);
+        crypto.scrypt(String(senha).normalize('NFKC'), sal, 64, SCRYPT, (e, chave) => e ? falha(e) : ok(`scrypt$${SCRYPT.N}$${sal.toString('base64')}$${chave.toString('base64')}`));
+    });
+}
+function conferirSenha(senha, guardado) {
+    return new Promise((ok) => {
+        const partes = String(guardado || '').split('$');
+        // Mesmo sem conta, faz o cálculo (evita descobrir e-mails pelo tempo de resposta)
+        const sal = partes.length === 4 ? Buffer.from(partes[2], 'base64') : crypto.randomBytes(16);
+        const alvo = partes.length === 4 ? Buffer.from(partes[3], 'base64') : crypto.randomBytes(64);
+        crypto.scrypt(String(senha || '').normalize('NFKC'), sal, 64, { ...SCRYPT, N: Number(partes[1]) || SCRYPT.N }, (e, chave) => {
+            ok(!e && partes.length === 4 && chave.length === alvo.length && crypto.timingSafeEqual(chave, alvo));
+        });
+    });
+}
+
+const SENHAS_COMUNS = new Set(['12345678', '123456789', '1234567890', 'senha123', 'senha1234', 'password', 'password1', 'qwerty123', '11111111', '00000000', '12341234', 'abcd1234', 'gallad3d', 'gallad123', 'iloveyou', 'brasil123', 'admin123', 'mudar123', 'senhasenha', 'abc12345', '87654321', '123mudar']);
+function problemaSenha(senha, { email = '', nome = '' } = {}) {
+    const s = String(senha || '');
+    if (s.length < 8) return 'A senha precisa ter pelo menos 8 caracteres';
+    if (s.length > 128) return 'Senha longa demais';
+    if (SENHAS_COMUNS.has(s.toLowerCase())) return 'Essa senha é muito comum. Escolha outra';
+    if (/^(.)\1+$/.test(s)) return 'Senha fraca demais';
+    if (!/[A-Za-z]/.test(s) || !/[0-9]/.test(s)) return 'Use letras e números na senha';
+    const usuario = String(email).split('@')[0].toLowerCase();
+    if (usuario.length >= 4 && s.toLowerCase().includes(usuario)) return 'A senha não pode conter seu e-mail';
+    const primeiro = String(nome).split(' ')[0].toLowerCase();
+    if (primeiro.length >= 4 && s.toLowerCase().includes(primeiro)) return 'A senha não pode conter seu nome';
+    return null;
+}
+
+const novoToken = () => crypto.randomBytes(32).toString('base64url');
+const hashToken = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 
 function compararSenha(digitada, correta) {
     const a = crypto.createHash('sha256').update(String(digitada)).digest();
@@ -160,5 +199,6 @@ function imagemReal(dataUrl, limiteBytes) {
 
 module.exports = {
     CABECALHOS, aplicarCabecalhos, ipDe, definirSessao, apagarSessao, lerSessao, criarAssinador,
-    compararSenha, mesmaOrigem, conferirTotp, novoSegredoTotp, imagemReal
+    compararSenha, mesmaOrigem, conferirTotp, novoSegredoTotp, imagemReal,
+    hashSenha, conferirSenha, problemaSenha, novoToken, hashToken
 };
