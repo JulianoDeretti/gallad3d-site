@@ -1,0 +1,12 @@
+{
+  "name": "gallad3d-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Portfólio da Gallad 3D — impressão 3D em Jaraguá do Sul/SC",
+  "scripts": {
+    "dev": "node dev-server.js",
+    "start": "node dev-server.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": { "express": "^4.21.2" }
+}
