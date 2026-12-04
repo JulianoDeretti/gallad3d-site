@@ -179,21 +179,32 @@ function criarFilamentosIniciais() {
 }
 
 let semeando = null;
+const VERSAO_DADOS = 4;
 async function garantirConteudoInicial() {
     let cfg = await motor.obterConfig();
-    if (cfg && cfg.semeado && cfg.versaoDados >= 3) return { ...CONFIG_PADRAO, ...cfg };
+    if (cfg && cfg.semeado && cfg.versaoDados >= VERSAO_DADOS) return { ...CONFIG_PADRAO, ...cfg };
     if (!semeando) {
         semeando = (async () => {
+            // Trava no banco: só um servidor converte os dados por vez (evita peças duplicadas)
+            if ((await motor.contar('migracao-dados', 90)) > 1) {
+                for (let i = 0; i < 40; i++) {
+                    await esperar(250);
+                    const c = await motor.obterConfig();
+                    if (c && c.semeado && c.versaoDados >= VERSAO_DADOS) return { ...CONFIG_PADRAO, ...c };
+                }
+                return { ...CONFIG_PADRAO, ...(cfg || {}) };
+            }
             if (!cfg || !cfg.semeado) return semearTudo(cfg);
             let c = cfg.versaoDados >= 2 ? cfg : await migrarParaV2(cfg);
-            return migrarParaV3(c);
+            if (c.versaoDados < 3) c = await migrarParaV3(c);
+            return migrarParaV4(c);
         })().finally(() => { semeando = null; });
     }
     return semeando;
 }
 
 async function semearTudo(cfgAntiga) {
-    const cfg = { ...CONFIG_PADRAO, ...(cfgAntiga || {}), semeado: true, versaoDados: 3 };
+    const cfg = { ...CONFIG_PADRAO, ...(cfgAntiga || {}), semeado: true, versaoDados: VERSAO_DADOS };
     const t = agora();
     const fil = criarFilamentosIniciais();
     const idFil = (k) => fil.find(f => f._chave === k).id;
@@ -263,6 +274,30 @@ async function migrarParaV3(cfgAntiga) {
     await motor.salvarVarios('categorias', novasCats);
     await motor.salvarVarios('pecas', novas);
     const cfg = { ...CONFIG_PADRAO, ...cfgAntiga, versaoDados: 3 };
+    await motor.salvarConfig(cfg);
+    return cfg;
+}
+
+// v4: remove peças de exemplo e categorias duplicadas (de conversões que rodaram ao mesmo tempo)
+async function migrarParaV4(cfgAntiga) {
+    const d = await motor.listarVarias(['categorias', 'pecas']);
+    const antes = (a, b) => (a.ordem ?? 0) - (b.ordem ?? 0) || String(a.criadoEm || '').localeCompare(String(b.criadoEm || '')) || String(a.id).localeCompare(String(b.id));
+    const catFica = new Map(), catTroca = new Map();
+    for (const c of [...d.categorias].sort(antes)) {
+        const k = c.nome.trim().toLowerCase();
+        if (catFica.has(k)) { catTroca.set(c.id, catFica.get(k).id); await motor.remover('categorias', c.id); }
+        else catFica.set(k, c);
+    }
+    const vistos = new Set(), mudadas = [];
+    for (const p of [...d.pecas].sort(antes)) {
+        const k = p.nome.trim().toLowerCase();
+        const exemploComFoto = p.exemplo && (p.fotos || []).some(f => String(f).startsWith('ex-'));
+        if (exemploComFoto && vistos.has(k)) { await motor.remover('pecas', p.id); continue; }
+        if (exemploComFoto) vistos.add(k);
+        if (catTroca.has(p.categoriaId)) mudadas.push({ ...p, categoriaId: catTroca.get(p.categoriaId) });
+    }
+    await motor.salvarVarios('pecas', mudadas);
+    const cfg = { ...CONFIG_PADRAO, ...cfgAntiga, versaoDados: VERSAO_DADOS };
     await motor.salvarConfig(cfg);
     return cfg;
 }
@@ -472,6 +507,8 @@ async function enviarImagem(res, id) {
 app.get(['/api/imagens/:id', '/api/imagens/:id/m'], assinc(async (req, res) => {
     const id = req.params.id;
     if (!idValido(id)) return res.status(404).json({ erro: 'Imagem não encontrada' });
+    // Fotos de exemplo ficam em /exemplos (para navegadores com a página antiga em cache)
+    if (id.startsWith('ex-')) return res.redirect(301, `/exemplos/${id}${req.path.endsWith('/m') ? '-m' : ''}.webp`);
     // Fotos de clientes (orçamento): só o próprio cliente e a equipe
     if (id.startsWith('o')) {
         const u = await usuarioDaSessao(req);
