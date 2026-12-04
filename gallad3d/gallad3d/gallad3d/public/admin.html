@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Painel — Gallad 3D</title>
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#08080a">
+    <link rel="icon" href="/favicon.ico">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+
+<!-- ═══════════ LOGIN ═══════════ -->
+<section class="login" id="tela-login" hidden>
+    <form class="login-caixa" id="form-login">
+        <img src="/img/gd.webp" alt="" class="login-gd" width="320" height="320">
+        <img src="/img/logo-gallad.webp" alt="Gallad 3D" class="login-logo" width="900" height="200">
+        <p class="login-sub">Painel de administração</p>
+        <label for="login-email" class="visualmente-oculto">E-mail</label>
+        <input type="text" id="login-email" placeholder="E-mail (ou admin)" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+        <label for="senha" class="visualmente-oculto">Senha</label>
+        <input type="password" id="senha" placeholder="Senha" autocomplete="current-password" required>
+        <div id="bloco-2fa" hidden>
+            <label for="codigo-2fa" class="login-sub" style="display:block;margin:6px 0 8px">Código do aplicativo autenticador</label>
+            <input type="text" id="codigo-2fa" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" pattern="[0-9]*">
+        </div>
+        <p class="erro" id="login-erro" role="alert"></p>
+        <button class="botao botao-ouro" type="submit" id="btn-entrar">Entrar</button>
+        <a href="/" class="link-suave">← Voltar para o site</a>
+    </form>
+</section>
+
+<!-- ═══════════ PAINEL ═══════════ -->
+<div class="painel" id="tela-painel" hidden>
+    <header class="painel-topo">
+        <div class="marca-texto pequeno"><img src="/img/logo-gallad.webp" alt="Gallad 3D" class="logo-painel" width="900" height="200"><small>Painel</small></div>
+        <div class="painel-topo-acoes">
+            <a href="/" target="_blank" rel="noopener" class="botao botao-contorno pequeno">Ver site ↗</a>
+            <button type="button" class="botao botao-texto pequeno" id="btn-sair">Sair</button>
+        </div>
+    </header>
+
+    <nav class="abas" id="abas" aria-label="Seções do painel">
+        <button type="button" data-aba="pecas" class="ativo">🧩 Peças</button>
+        <button type="button" data-aba="pedidos">📩 Pedidos <span class="contador" id="contador-pedidos" hidden></span></button>
+        <button type="button" data-aba="filamentos">🎨 Filamentos</button>
+        <button type="button" data-aba="categorias">🗂️ Categorias</button>
+        <button type="button" data-aba="usuarios">👥 Usuários</button>
+        <button type="button" data-aba="depoimentos">💬 Depoimentos</button>
+        <button type="button" data-aba="faq">❓ Perguntas</button>
+        <button type="button" data-aba="config">⚙️ Configurações</button>
+    </nav>
+
+    <main class="painel-conteudo" id="conteudo"></main>
+</div>
+
+<!-- ═══════════ EDITOR (gaveta) ═══════════ -->
+<div class="gaveta" id="gaveta" hidden>
+    <div class="gaveta-fundo" data-fechar-gaveta></div>
+    <form class="gaveta-caixa" id="form-editor" novalidate>
+        <header class="gaveta-cabeca">
+            <h2 id="editor-titulo">Editar</h2>
+            <button type="button" class="botao-icone" data-fechar-gaveta aria-label="Fechar">✕</button>
+        </header>
+        <div class="gaveta-corpo" id="editor-corpo"></div>
+        <footer class="gaveta-rodape">
+            <p class="erro" id="editor-erro" role="alert"></p>
+            <button type="button" class="botao botao-texto" data-fechar-gaveta>Cancelar</button>
+            <button type="submit" class="botao botao-ouro" id="btn-salvar">Salvar</button>
+        </footer>
+    </form>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="/vendor/qrcode.js" defer></script>
+<script src="/admin.js" defer></script>
+</body>
+</html>

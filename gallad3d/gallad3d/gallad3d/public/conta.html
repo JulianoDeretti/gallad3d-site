@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Minha conta — Gallad 3D</title>
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#08080a">
+    <link rel="icon" href="/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<header class="topo rolou">
+    <div class="container topo-linha">
+        <a href="/" class="marca" aria-label="Voltar ao site"><img src="/img/logo-gallad.webp" alt="Gallad 3D" class="logo-topo" width="900" height="200"></a>
+        <a href="/" class="botao botao-contorno menu-cta">← Ver peças</a>
+    </div>
+</header>
+
+<main class="secao conta" id="conteudo">
+    <div class="container estreito">
+        <p class="rotulo">Minha conta</p>
+        <h1 class="conta-titulo">Olá, <em id="conta-nome">…</em></h1>
+
+        <div class="aviso-importante" id="aviso-trocar" hidden>🔐 Você entrou com uma senha temporária. Crie uma senha nova em “Segurança” logo abaixo.</div>
+
+        <nav class="chips conta-abas" aria-label="Seções da conta">
+            <a class="chip" href="#pedidos">📦 Meus pedidos</a>
+            <a class="chip" href="#dados">👤 Meus dados</a>
+            <a class="chip" href="#seguranca">🔐 Segurança</a>
+            <a class="chip" href="#privacidade">🛡️ Privacidade</a>
+        </nav>
+
+        <section class="cartao conta-bloco" id="pedidos">
+            <h2>Meus pedidos</h2>
+            <div id="lista-pedidos"><p class="secao-sub">Carregando…</p></div>
+        </section>
+
+        <section class="cartao conta-bloco" id="dados">
+            <h2>Meus dados</h2>
+            <form id="form-dados" class="orc-form" novalidate>
+                <div class="campo"><label for="d-nome">Nome completo</label><input id="d-nome" maxlength="80" autocomplete="name"></div>
+                <div class="campo"><label>E-mail</label><input id="d-email" disabled><small class="dica">Para trocar o e-mail, fale com a Gallad 3D.</small></div>
+                <div class="campo-duplo">
+                    <div class="campo"><label for="d-whats">WhatsApp</label><input id="d-whats" inputmode="tel" autocomplete="tel"></div>
+                    <div class="campo"><label for="d-cep">CEP</label><input id="d-cep" inputmode="numeric" maxlength="9"></div>
+                </div>
+                <div class="campo-duplo">
+                    <div class="campo"><label for="d-cidade">Cidade</label><input id="d-cidade" maxlength="80"></div>
+                    <div class="campo"><label for="d-uf">Estado</label><select id="d-uf"></select></div>
+                </div>
+                <div class="campo"><label for="d-rua">Rua</label><input id="d-rua" maxlength="120"></div>
+                <div class="campo-duplo">
+                    <div class="campo"><label for="d-numero">Número</label><input id="d-numero" maxlength="12"></div>
+                    <div class="campo"><label for="d-bairro">Bairro</label><input id="d-bairro" maxlength="60"></div>
+                </div>
+                <div class="campo"><label for="d-comp">Complemento</label><input id="d-comp" maxlength="60"></div>
+                <label class="consentimento"><input type="checkbox" id="d-novidades"><span>Quero receber novidades pelo WhatsApp.</span></label>
+                <p class="form-erro" id="erro-dados" role="alert"></p>
+                <button class="botao botao-ouro" type="submit">Salvar dados</button>
+            </form>
+        </section>
+
+        <section class="cartao conta-bloco" id="seguranca">
+            <h2>Segurança</h2>
+            <form id="form-senha" class="orc-form" novalidate>
+                <div class="campo"><label for="s-atual">Senha atual</label><input type="password" id="s-atual" autocomplete="current-password"></div>
+                <div class="campo-duplo">
+                    <div class="campo"><label for="s-nova">Nova senha</label><input type="password" id="s-nova" autocomplete="new-password"></div>
+                    <div class="campo"><label for="s-nova2">Repita a nova senha</label><input type="password" id="s-nova2" autocomplete="new-password"></div>
+                </div>
+                <p class="form-erro" id="erro-senha" role="alert"></p>
+                <button class="botao botao-ouro" type="submit">Trocar senha</button>
+            </form>
+            <hr class="divisor">
+            <p class="secao-sub">Esqueceu de sair em outro celular ou computador? Encerre todas as sessões de uma vez.</p>
+            <button class="botao botao-contorno" type="button" id="btn-sair-todos">Sair de todos os aparelhos</button>
+        </section>
+
+        <section class="cartao conta-bloco" id="privacidade">
+            <h2>Privacidade (LGPD)</h2>
+            <p class="secao-sub">Você é dono dos seus dados. Pode baixar uma cópia de tudo o que guardamos ou excluir sua conta quando quiser.</p>
+            <div class="contato-botoes" style="justify-content:flex-start;margin-top:16px">
+                <button class="botao botao-contorno" type="button" id="btn-baixar">⬇️ Baixar meus dados</button>
+                <button class="botao botao-texto" type="button" id="btn-excluir" style="color:#f08a8a">Excluir minha conta</button>
+            </div>
+            <form id="form-excluir" class="orc-form" hidden style="margin-top:18px">
+                <p class="secao-sub">Isso apaga sua conta e todos os seus pedidos, para sempre. Confirme com sua senha:</p>
+                <div class="campo"><label for="x-senha">Senha</label><input type="password" id="x-senha" autocomplete="current-password"></div>
+                <p class="form-erro" id="erro-excluir" role="alert"></p>
+                <button class="botao" type="submit" style="background:#b93b4b;color:#fff">Excluir definitivamente</button>
+            </form>
+        </section>
+
+        <div style="text-align:center;margin-top:30px"><button class="botao botao-contorno" type="button" id="btn-sair">Sair da conta</button></div>
+    </div>
+</main>
+
+<div class="aviso-toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/conta.js" defer></script>
+</body>
+</html>

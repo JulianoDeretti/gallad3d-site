@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Entrar — Gallad 3D</title>
+    <meta name="description" content="Entre ou crie sua conta na Gallad 3D para ver o portfólio completo e pedir orçamentos.">
+    <meta name="theme-color" content="#08080a">
+    <link rel="icon" href="/favicon.ico">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/site.css">
+</head>
+<body class="pagina-auth">
+
+<main class="auth">
+    <section class="auth-marca" aria-hidden="true">
+        <img src="/img/gd.webp" alt="" class="auth-gd" width="320" height="320">
+        <img src="/img/logo-gallad.webp" alt="" class="auth-logo" width="900" height="200">
+        <p class="slogan">A nobreza de materializar ideias.</p>
+    </section>
+
+    <section class="auth-caixa">
+        <a href="/" class="auth-voltar">← Voltar ao site</a>
+        <img src="/img/logo-gallad.webp" alt="Gallad 3D" class="auth-logo-celular" width="900" height="200">
+
+        <div class="auth-abas" role="tablist">
+            <button type="button" role="tab" id="aba-entrar" aria-selected="true" aria-controls="form-entrar">Entrar</button>
+            <button type="button" role="tab" id="aba-criar" aria-selected="false" aria-controls="form-criar">Criar conta</button>
+        </div>
+
+        <!-- ═══════ ENTRAR ═══════ -->
+        <form id="form-entrar" class="auth-form" role="tabpanel" aria-labelledby="aba-entrar" novalidate>
+            <h1>Bem-vindo de volta</h1>
+            <p class="auth-sub">Entre para ver o portfólio completo e acompanhar seus pedidos.</p>
+            <div class="campo">
+                <label for="ent-email">E-mail</label>
+                <input type="email" id="ent-email" autocomplete="username" required maxlength="120" inputmode="email">
+            </div>
+            <div class="campo">
+                <label for="ent-senha">Senha</label>
+                <div class="senha-caixa">
+                    <input type="password" id="ent-senha" autocomplete="current-password" required maxlength="128">
+                    <button type="button" class="ver-senha" data-ver="ent-senha" aria-label="Mostrar senha">👁</button>
+                </div>
+            </div>
+            <div class="campo" id="bloco-2fa" hidden>
+                <label for="ent-codigo">Código do aplicativo autenticador</label>
+                <input type="text" id="ent-codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+            </div>
+            <p class="form-erro" id="erro-entrar" role="alert"></p>
+            <button type="submit" class="botao botao-ouro botao-largo" id="btn-entrar">Entrar</button>
+            <button type="button" class="botao botao-texto" id="btn-esqueci">Esqueci minha senha</button>
+            <div class="auth-aviso" id="aviso-esqueci" hidden>
+                <p>Por segurança, a nova senha é gerada pela equipe da Gallad 3D. Chame no WhatsApp informando o e-mail da sua conta: enviamos uma senha temporária e você cria uma nova ao entrar.</p>
+                <a href="#" class="botao botao-contorno botao-largo" id="link-whats-esqueci" target="_blank" rel="noopener">Pedir nova senha no WhatsApp</a>
+            </div>
+        </form>
+
+        <!-- ═══════ CRIAR CONTA ═══════ -->
+        <form id="form-criar" class="auth-form" role="tabpanel" aria-labelledby="aba-criar" hidden novalidate>
+            <h1>Crie sua conta</h1>
+            <p class="auth-sub">Leva menos de um minuto. Seus dados ficam protegidos e são usados só para os seus pedidos.</p>
+
+            <fieldset class="grupo">
+                <legend>Seus dados</legend>
+                <div class="campo"><label for="cad-nome">Nome completo *</label><input id="cad-nome" autocomplete="name" required maxlength="80"></div>
+                <div class="campo"><label for="cad-email">E-mail *</label><input type="email" id="cad-email" autocomplete="email" required maxlength="120" inputmode="email"></div>
+                <div class="campo"><label for="cad-whats">WhatsApp com DDD *</label><input id="cad-whats" autocomplete="tel" inputmode="tel" required placeholder="(47) 99999-9999"></div>
+                <div class="campo-duplo">
+                    <div class="campo"><label for="cad-cidade">Cidade *</label><input id="cad-cidade" autocomplete="address-level2" required maxlength="80"></div>
+                    <div class="campo"><label for="cad-uf">Estado *</label>
+                        <select id="cad-uf" autocomplete="address-level1" required></select>
+                    </div>
+                </div>
+            </fieldset>
+
+            <details class="grupo grupo-opcional">
+                <summary>Endereço para entrega <span>(opcional)</span></summary>
+                <div class="campo-duplo">
+                    <div class="campo"><label for="cad-cep">CEP</label><input id="cad-cep" autocomplete="postal-code" inputmode="numeric" maxlength="9" placeholder="89250-000"></div>
+                    <div class="campo"><label for="cad-numero">Número</label><input id="cad-numero" maxlength="12"></div>
+                </div>
+                <div class="campo"><label for="cad-rua">Rua</label><input id="cad-rua" autocomplete="address-line1" maxlength="120"></div>
+                <div class="campo-duplo">
+                    <div class="campo"><label for="cad-bairro">Bairro</label><input id="cad-bairro" maxlength="60"></div>
+                    <div class="campo"><label for="cad-comp">Complemento</label><input id="cad-comp" autocomplete="address-line2" maxlength="60"></div>
+                </div>
+            </details>
+
+            <fieldset class="grupo">
+                <legend>Senha</legend>
+                <div class="campo">
+                    <label for="cad-senha">Crie uma senha *</label>
+                    <div class="senha-caixa">
+                        <input type="password" id="cad-senha" autocomplete="new-password" required maxlength="128">
+                        <button type="button" class="ver-senha" data-ver="cad-senha" aria-label="Mostrar senha">👁</button>
+                    </div>
+                    <div class="forca" aria-hidden="true"><span id="forca-barra"></span></div>
+                    <small class="dica" id="forca-texto">Mínimo 8 caracteres, com letras e números.</small>
+                </div>
+                <div class="campo"><label for="cad-senha2">Repita a senha *</label><input type="password" id="cad-senha2" autocomplete="new-password" required maxlength="128"></div>
+            </fieldset>
+
+            <label class="consentimento"><input type="checkbox" id="cad-novidades"><span>Quero receber novidades e lançamentos pelo WhatsApp (opcional).</span></label>
+            <label class="consentimento"><input type="checkbox" id="cad-aceite"><span>Li e aceito os <a href="/privacidade#termos" target="_blank" rel="noopener">Termos de uso</a> e a <a href="/privacidade" target="_blank" rel="noopener">Política de Privacidade</a>. *</span></label>
+            <input type="text" id="cad-site" class="armadilha" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+            <p class="form-erro" id="erro-criar" role="alert"></p>
+            <button type="submit" class="botao botao-ouro botao-largo" id="btn-criar">Criar minha conta</button>
+            <p class="form-nota">🔒 Conexão segura. Sua senha é criptografada — nem a equipe consegue vê-la.</p>
+        </form>
+    </section>
+</main>
+
+<script src="/entrar.js" defer></script>
+</body>
+</html>
