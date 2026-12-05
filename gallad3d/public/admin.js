@@ -300,6 +300,11 @@ function editarPeca(peca) {
                 <div id="ed-giro"></div>
             </div>
             <div class="secao-form">
+                <h3>↩️ Foto das costas (opcional)</h3>
+                <p>Uma foto da parte de trás da peça, tirada do mesmo jeito que a foto principal (mesma distância e fundo liso). Com ela, a Foto 3D gira 360°: o cliente vê a frente e as costas.</p>
+                <div class="fotos" id="ed-costas"></div>
+            </div>
+            <div class="secao-form">
                 <h3>✂️ Foto sem fundo (opcional)</h3>
                 <p>Uma foto da peça em PNG com fundo transparente (dá para fazer no remove.bg ou no app de fotos do iPhone). Ela aparece na abertura do site, na vitrine de destaques e na Foto 3D. Sem ela, a Foto 3D separa a peça do fundo sozinha — funciona melhor com fundo liso.</p>
                 <div class="fotos" id="ed-recorte"></div>
@@ -344,9 +349,11 @@ function editarPeca(peca) {
             editor.giro = [...(p.giro || [])];
             editor.giroCompleto = Boolean(p.giroCompleto);
             editor.recorte = p.recorte || null;
+            editor.fotoCostas = p.fotoCostas || null;
             editor.extras = new Set();
             desenharGiro();
             desenharRecorte();
+            desenharCostas();
             desenharModelo();
             $$('[data-preco-tipo]').forEach(i => i.addEventListener('input', () => { const c = $(`[data-tipo-peca="${i.dataset.precoTipo}"]`); if (i.value.trim()) c.checked = true; }));
         },
@@ -372,6 +379,7 @@ function editarPeca(peca) {
                 giro: editor.giro,
                 giroCompleto: editor.giroCompleto,
                 recorte: editor.recorte,
+                fotoCostas: editor.fotoCostas,
                 escolhaCor: $('#ed-escolhacor').checked,
                 publicada: $('#ed-pub').checked,
                 destaque: $('#ed-dest').checked,
@@ -512,6 +520,24 @@ function desenharRecorte() {
     });
 }
 
+// ─── Foto das costas ───
+function desenharCostas() {
+    const caixa = $('#ed-costas');
+    if (!caixa || !editor) return;
+    const id = editor.fotoCostas;
+    caixa.innerHTML = editor.enviandoCostas ? '<div class="foto enviando">Enviando…</div>' : id
+        ? `<div class="foto"><img src="${urlMini(id)}" alt="Foto das costas"><div class="foto-acoes"><span></span><button type="button" id="tirar-costas" aria-label="Remover">✕</button></div></div>`
+        : `<label class="foto-add"><span>+</span>Foto das costas<input type="file" accept="image/*" hidden id="input-costas"></label>`;
+    $('#tirar-costas')?.addEventListener('click', () => { editor.fotoCostas = null; desenharCostas(); });
+    $('#input-costas')?.addEventListener('change', async (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        const ed = editor; ed.enviandoCostas = true; desenharCostas();
+        try { const id2 = await enviarImagem(f); ed.extras.add(id2); ed.fotoCostas = id2; } catch (err) { toast(err.message, true); }
+        ed.enviandoCostas = false;
+        if (editor === ed) desenharCostas();
+    });
+}
+
 // ─── Modelo 3D no editor ───
 let visorAdmin = null;
 function desenharModelo() {
@@ -537,7 +563,7 @@ function desenharModelo() {
 
 async function mostrarPreviaModelo(m) {
     try {
-        const visor = await import('/js/visor3d.min.js');
+        const visor = await import('/js/visor3d.min.js?v=5');
         if (!visor.suportaWebGL()) throw new Error('sem WebGL');
         const buf = await visor.baixarModelo(m);
         const caixa = $('#visor-admin');
@@ -965,6 +991,7 @@ function renderConfig() {
                 <h3>🎨 Cores</h3>
                 <p>Quais cores existem hoje vocês controlam na aba “Filamentos” (cada cor tem o botão de disponível). Aqui vocês decidem o que o cliente vê.</p>
                 <label class="interruptor"><input type="checkbox" id="cfg-mostrarcores" ${c.mostrarCores !== false ? 'checked' : ''}><span class="trilho"></span><span>Mostrar as cores ao público<small>Desligado: o site não mostra nenhuma cor — nem na seção de filamentos, nem nas peças. A cor é combinada no WhatsApp.</small></span></label>
+                <label class="interruptor"><input type="checkbox" id="cfg-notas" ${c.mostrarNotas !== false ? 'checked' : ''}><span class="trilho"></span><span>Mostrar as notas dos filamentos<small>As barrinhas de durabilidade, brilho, transparência e resistência ao calor na seção "Filamentos e cores".</small></span></label>
                 <label class="interruptor"><input type="checkbox" id="cfg-escolhacor" ${c.clienteEscolheCor !== false ? 'checked' : ''}><span class="trilho"></span><span>Cliente pode escolher a cor no pedido<small>Desligado: o cliente vê as cores disponíveis, mas não escolhe na página da peça. Dá para desligar também só em algumas peças (no editor da peça).</small></span></label>
             </section>
             <section class="secao-form">
@@ -1040,6 +1067,7 @@ function renderConfig() {
         if (logoTemp !== undefined) corpo.logoId = logoTemp;
         corpo.exigirLogin = $('#cfg-exigir').checked;
         corpo.mostrarCores = $('#cfg-mostrarcores').checked;
+        corpo.mostrarNotas = $('#cfg-notas').checked;
         corpo.clienteEscolheCor = $('#cfg-escolhacor').checked;
         corpo.heroPecaId = $('#cfg-heroi').value || null;
         try {
@@ -1219,7 +1247,7 @@ function fecharEditor(cancelado) {
     const ficaram = cancelado ? new Set() : new Set(editor.fotos || []);
     for (const id of editor.novas) if (!ficaram.has(id)) api('DELETE', `/admin/imagens/${id}`).catch(() => {});
     // Quadros do giro e fotos sem fundo enviados e não usados
-    const extrasFicaram = cancelado ? new Set() : new Set([...(editor.giro || []), editor.recorte].filter(Boolean));
+    const extrasFicaram = cancelado ? new Set() : new Set([...(editor.giro || []), editor.recorte, editor.fotoCostas].filter(Boolean));
     for (const id of editor.extras || []) if (!extrasFicaram.has(id)) api('DELETE', `/admin/imagens/${id}`).catch(() => {});
     // Modelos 3D enviados e não usados são apagados (o servidor só apaga se nenhuma peça usar)
     const modeloFicou = !cancelado && editor.modelo ? editor.modelo.id : null;
@@ -1236,7 +1264,7 @@ function iniciarEditor() {
     $('#form-editor').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!editor) return;
-        if (editor.enviando || editor.enviandoModelo || editor.extraindo || editor.enviandoRecorte) { $('#editor-erro').textContent = 'Espere o envio terminar.'; return; }
+        if (editor.enviando || editor.enviandoModelo || editor.extraindo || editor.enviandoRecorte || editor.enviandoCostas) { $('#editor-erro').textContent = 'Espere o envio terminar.'; return; }
         const btn = $('#btn-salvar');
         btn.disabled = true; btn.textContent = 'Salvando…';
         $('#editor-erro').textContent = '';

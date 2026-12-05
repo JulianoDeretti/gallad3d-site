@@ -112,6 +112,7 @@ const CONFIG_PADRAO = {
     exigirLogin: true,
     mostrarCores: true,
     clienteEscolheCor: true,
+    mostrarNotas: true,
     logoId: null,
     heroPecaId: null,
     semeado: false,
@@ -131,7 +132,7 @@ const CORES_INICIAIS = [
     ['seda', 'Dourado seda', '#d4a646'], ['seda', 'Prata seda', '#c8ccd2'], ['seda', 'Cobre seda', '#b8693a'], ['seda', 'Rosa seda', '#e58fb0'],
     ['petg', 'Transparente', '#e9eef2'], ['petg', 'Fumê', '#5b6068'], ['petg', 'Preto PETG', '#1b1b1d'], ['petg', 'Azul translúcido', '#4f86d6']
 ];
-const CATEGORIAS_INICIAIS = ['Natal', 'Geek e games', 'Decoração', 'Fé e religião', 'Presentes personalizados', 'Utilidades', 'Projetos e protótipos'];
+const CATEGORIAS_INICIAIS = ['Natal', 'Geek e games', 'Decoração', 'Bonecos e personagens', 'Presentes personalizados', 'Utilidades', 'Projetos e protótipos'];
 const FAQ_INICIAL = [
     ['Como faço um pedido?', 'Escolha uma peça, o filamento e a cor, e toque em “Pedir pelo WhatsApp” ou “Pedir orçamento”. A conversa continua pelo WhatsApp.'],
     ['Qual a diferença entre os filamentos?', 'O Padrão (PLA) é o mais versátil e econômico. O Seda tem brilho metalizado. O PETG é mais resistente a impacto e calor, e tem versões translúcidas. Na página de cada peça você vê o preço em cada um.'],
@@ -147,7 +148,7 @@ const PECAS_EXEMPLO = [
     { nome: 'Suporte de headset Laço', cat: 'Decoração', desc: 'Suporte de headset com um laço gigante em filamento seda — brilho acetinado que parece cetim de verdade. Base preta com laçinhos. Fica lindo na mesa do setup. Fone meramente ilustrativo — não acompanha.', mat: 'PLA seda + PLA', dim: '', precos: { seda: null, padrao: null }, dest: true, fotos: ['ex-laco'], recorte: 'ex-laco-r' },
     { nome: 'Velinha articulada', cat: 'Decoração', desc: 'Vela “derretida” com bracinhos e perninhas articuladas que mexem de verdade. Acompanha vela de LED — ilumina sem fogo e sem perigo.', mat: 'PLA seda', dim: '', precos: { seda: null, padrao: null }, dest: true, fotos: ['ex-vela'], recorte: 'ex-vela-r' },
     { nome: 'Presépio luminoso com asas de anjo', cat: 'Natal', desc: 'A Sagrada Família abraçada pelas asas de um anjo. Com a luz de LED por dentro, as camadas finas brilham e revelam cada detalhe. O verdadeiro significado do Natal.', mat: 'PLA', dim: '', precos: { padrao: null, petg: null }, dest: true, fotos: ['ex-presepio'], recorte: 'ex-presepio-r' },
-    { nome: 'Jesus de monitor', cat: 'Fé e religião', desc: 'Jesusinho sentado na borda do monitor, da TV ou da prateleira — companhia boa para o dia a dia. Pintado à mão com acabamento brilhante.', mat: 'PLA pintado à mão', dim: '', precos: { padrao: null }, dest: true, fotos: ['ex-jesus'], recorte: 'ex-jesus-r', fixa: true },
+    { nome: 'Jesus de monitor', cat: 'Bonecos e personagens', desc: 'Jesusinho sentado na borda do monitor, da TV ou da prateleira — companhia boa para o dia a dia. Pintado à mão com acabamento brilhante.', mat: 'PLA pintado à mão', dim: '', precos: { padrao: null }, dest: true, fotos: ['ex-jesus'], recorte: 'ex-jesus-r', fixa: true },
     { nome: 'Boneco de neve tricô', cat: 'Natal', desc: 'Bonequinho de neve com textura de tricô, cartola e cachecol. A impressão imita os pontos da lã — um charme para a decoração de Natal.', mat: 'PLA', dim: '', precos: { padrao: null }, dest: true, fotos: ['ex-neve1', 'ex-neve2'], recorte: 'ex-neve1-r' },
     { nome: 'Gnomos tricô', cat: 'Natal', desc: 'Gnomos com gorro trançado e barba esvoaçante. Em seda dourado e pink ficam com brilho metalizado; nas cores padrão ficam com cara de pelúcia.', mat: 'PLA seda ou padrão', dim: '', precos: { seda: null, padrao: null }, dest: true, fotos: ['ex-gnomos'], recorte: 'ex-gnomos-r' },
     { nome: 'Papai Noel tricô', cat: 'Natal', desc: 'Papai Noel abraçado ao saco de presentes, com textura canelada de tricô. Lindo em dourado seda ou em cores suaves.', mat: 'PLA seda ou padrão', dim: '', precos: { seda: null, padrao: null }, fotos: ['ex-noel'], recorte: 'ex-noel-r' },
@@ -182,7 +183,7 @@ function criarFilamentosIniciais() {
 }
 
 let semeando = null;
-const VERSAO_DADOS = 4;
+const VERSAO_DADOS = 5;
 async function garantirConteudoInicial() {
     let cfg = await motor.obterConfig();
     if (cfg && cfg.semeado && cfg.versaoDados >= VERSAO_DADOS) return { ...CONFIG_PADRAO, ...cfg };
@@ -200,7 +201,8 @@ async function garantirConteudoInicial() {
             if (!cfg || !cfg.semeado) return semearTudo(cfg);
             let c = cfg.versaoDados >= 2 ? cfg : await migrarParaV2(cfg);
             if (c.versaoDados < 3) c = await migrarParaV3(c);
-            return migrarParaV4(c);
+            if (c.versaoDados < 4) c = await migrarParaV4(c);
+            return migrarParaV5(c);
         })().finally(() => { semeando = null; });
     }
     return semeando;
@@ -300,6 +302,23 @@ async function migrarParaV4(cfgAntiga) {
         if (catTroca.has(p.categoriaId)) mudadas.push({ ...p, categoriaId: catTroca.get(p.categoriaId) });
     }
     await motor.salvarVarios('pecas', mudadas);
+    const cfg = { ...CONFIG_PADRAO, ...cfgAntiga, versaoDados: 4 };
+    await motor.salvarConfig(cfg);
+    return cfg;
+}
+
+// v5: categoria religiosa vira "Bonecos e personagens"
+async function migrarParaV5(cfgAntiga) {
+    const cats = await motor.listar('categorias');
+    const velha = cats.find(c => /f[eé]\s*e\s*religi/i.test(c.nome));
+    if (velha) {
+        const ja = cats.find(c => c.nome.toLowerCase() === 'bonecos e personagens');
+        if (ja) {
+            const pecas = (await motor.listar('pecas')).filter(p => p.categoriaId === velha.id).map(p => ({ ...p, categoriaId: ja.id }));
+            await motor.salvarVarios('pecas', pecas);
+            await motor.remover('categorias', velha.id);
+        } else await motor.salvar('categorias', { ...velha, nome: 'Bonecos e personagens' });
+    }
     const cfg = { ...CONFIG_PADRAO, ...cfgAntiga, versaoDados: VERSAO_DADOS };
     await motor.salvarConfig(cfg);
     return cfg;
@@ -335,6 +354,7 @@ const VALIDAR = {
             prazo: txt(c.prazo, 80),
             fotos: listaIds(c.fotos, 12),
             recorte: idValido(c.recorte) ? c.recorte : null,
+            fotoCostas: idValido(c.fotoCostas) ? c.fotoCostas : null,
             giro: listaIds(c.giro, 72),
             giroCompleto: Boolean(c.giroCompleto),
             escolhaCor: c.escolhaCor === undefined ? true : Boolean(c.escolhaCor),
@@ -1008,6 +1028,7 @@ app.put('/api/admin/config', assinc(async (req, res) => {
     if (c.logoId !== undefined) novo.logoId = idValido(c.logoId) ? c.logoId : null;
     if (c.exigirLogin !== undefined) novo.exigirLogin = Boolean(c.exigirLogin);
     if (c.mostrarCores !== undefined) novo.mostrarCores = Boolean(c.mostrarCores);
+    if (c.mostrarNotas !== undefined) novo.mostrarNotas = Boolean(c.mostrarNotas);
     if (c.clienteEscolheCor !== undefined) novo.clienteEscolheCor = Boolean(c.clienteEscolheCor);
     if (c.heroPecaId !== undefined) novo.heroPecaId = idValido(c.heroPecaId) ? c.heroPecaId : null;
     await motor.salvarConfig(novo);
@@ -1063,8 +1084,8 @@ app.put('/api/admin/:col/:id', assinc(async (req, res) => {
     item.atualizadoEm = agora();
     await motor.salvar(col, item);
     if (col === 'pecas') {
-        const ficam = new Set([...item.fotos, ...item.giro, item.recorte].filter(Boolean));
-        for (const f of [...(antigo.fotos || []), ...(antigo.giro || []), antigo.recorte].filter(Boolean)) if (!ficam.has(f)) await motor.removerImagem(f);
+        const ficam = new Set([...item.fotos, ...item.giro, item.recorte, item.fotoCostas].filter(Boolean));
+        for (const f of [...(antigo.fotos || []), ...(antigo.giro || []), antigo.recorte, antigo.fotoCostas].filter(Boolean)) if (!ficam.has(f)) await motor.removerImagem(f);
     }
     if (col === 'depoimentos' && antigo.fotoId && antigo.fotoId !== item.fotoId) await motor.removerImagem(antigo.fotoId);
     res.json({ item, mensagem: 'Salvo!' });
@@ -1080,7 +1101,7 @@ app.delete('/api/admin/:col/:id', assinc(async (req, res) => {
         if (cores.length) throw erro(400, `Este tipo ainda tem ${cores.length} cor(es). Exclua ou mova as cores primeiro.`);
     }
     await motor.remover(col, antigo.id);
-    for (const f of [...(antigo.fotos || []), ...(antigo.giro || []), antigo.recorte, antigo.fotoId, antigo.imagemId].filter(Boolean)) await motor.removerImagem(f);
+    for (const f of [...(antigo.fotos || []), ...(antigo.giro || []), antigo.recorte, antigo.fotoCostas, antigo.fotoId, antigo.imagemId].filter(Boolean)) await motor.removerImagem(f);
     if (antigo.modelo) await apagarModelo(antigo.modelo.id);
     if (col === 'categorias' || col === 'filamentos') {
         const pecas = await motor.listar('pecas');

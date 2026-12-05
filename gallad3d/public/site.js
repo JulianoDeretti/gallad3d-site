@@ -151,7 +151,7 @@ function renderFilamentos() {
         <article class="tipo-card visual-${esc(t.visual)}">
             <div class="tipo-cabeca"><h3>${esc(t.nome)}</h3><span class="tipo-visual">${esc(VISUAL_NOME[t.visual] || '')}</span></div>
             ${t.descricao ? `<p class="tipo-desc">${esc(t.descricao)}</p>` : ''}
-            <div class="caracs">${barras('Durabilidade', t.durabilidade)}${barras('Brilho', t.brilho)}${barras('Transparência', t.transparencia)}${barras('Resistência ao calor', t.resistencia)}</div>
+            ${estado.config.mostrarNotas !== false ? `<div class="caracs">${barras('Durabilidade', t.durabilidade)}${barras('Brilho', t.brilho)}${barras('Transparência', t.transparencia)}${barras('Resistência ao calor', t.resistencia)}</div>` : ''}
             ${!coresPublicas() ? '<p class="tipo-desc">Cores combinadas no atendimento.</p>' : cores.length ? `<div class="tipo-cores">${cores.map(c => `<span class="amostra ${t.visual}" style="background:${fundoCor(c)}" title="${esc(c.nome)}"><em>${esc(c.nome)}</em></span>`).join('')}</div>` : '<p class="tipo-desc">Cores sob consulta.</p>'}
         </article>`;
     }).join('');
@@ -661,7 +661,7 @@ async function mostrarModelo3D(p) {
     limparVisuais();
     caixa.innerHTML = '<div class="visor-3d" id="visor-3d"><div class="visor-carregando"><span class="girador"></span><span id="visor-status">Carregando modelo 3D…</span></div></div><p class="giro3d-dica">↻ Arraste para girar · pinça ou roda do mouse para zoom</p>';
     try {
-        moduloVisor = moduloVisor || await import('/js/visor3d.min.js');
+        moduloVisor = moduloVisor || await import('/js/visor3d.min.js?v=5');
         if (!moduloVisor.suportaWebGL()) throw new Error('Seu navegador não mostra modelos 3D. Veja as fotos.');
         const buf = await moduloVisor.baixarModelo(p.modelo);
         if (pecaAberta !== p || !$('#visor-3d')) return;
@@ -694,14 +694,15 @@ async function mostrarFoto3D(p, k = 0) {
         <p class="giro3d-dica">↔ Arraste para ver a foto em relevo 3D</p>`;
     $$('[data-foto3d]', caixa).forEach(b => b.addEventListener('click', () => mostrarFoto3D(p, Number(b.dataset.foto3d))));
     try {
-        moduloVisor = moduloVisor || await import('/js/visor3d.min.js');
+        moduloVisor = moduloVisor || await import('/js/visor3d.min.js?v=5');
         if (!moduloVisor.suportaWebGL()) throw new Error('webgl');
         if (pecaAberta !== p || !$('#foto3d')) return;
         const usarRecorte = k === 0 && p.recorte;
-        const f = await moduloVisor.criarFoto3D($('#foto3d'), urlImg(usarRecorte ? p.recorte : fotos[k]), { recorte: Boolean(usarRecorte) });
+        const f = await moduloVisor.criarFoto3D($('#foto3d'), urlImg(usarRecorte ? p.recorte : fotos[k]), { recorte: Boolean(usarRecorte), costas: k === 0 && p.fotoCostas ? urlImg(p.fotoCostas) : null });
         if (pecaAberta !== p || !$('#foto3d')) { f.destruir(); return; }
         $('#foto3d .visor-carregando')?.remove();
         foto3d = f;
+        if (f.volta) { const d = $('#area-visual .giro3d-dica'); if (d) d.textContent = '↻ Arraste para girar e ver a frente e as costas'; }
     } catch {
         mostrarFotos3D(p);
     }
