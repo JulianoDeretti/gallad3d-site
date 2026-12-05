@@ -25,6 +25,9 @@ app.use(express.json({ limit: '3mb', strict: true }));
 const ADMIN_SENHA = (process.env.ADMIN_SENHA || '').trim();
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
 const ADMIN_ID = 'administrador';
+// Contas da equipe: e-mails separados por vírgula. A conta precisa ter sido criada no site ANTES
+// de o e-mail entrar nesta lista (assim ninguém consegue "pegar" o e-mail antes do dono).
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean).slice(0, 10);
 const SENHA_ADMIN_MINIMA = 10;
 const DESATIVAR_2FA = process.env.GALLAD_DESATIVAR_2FA === '1';
 const SESSAO_CLIENTE_DIAS = 30;
@@ -626,6 +629,7 @@ app.post('/api/conta/cadastrar', assinc(async (req, res) => {
     const email = txt(c.email, 120).toLowerCase();
     if (!emailValido(email)) throw erro(400, 'E-mail inválido');
     if (ehLoginAdmin(email)) throw erro(400, 'Este e-mail não pode ser usado');
+    if (ADMIN_EMAILS.includes(email)) throw erro(400, 'Este e-mail é da equipe e precisa ser liberado pelo painel. Fale com a Gallad 3D.');
     const perfil = lerPerfil(c);
     const problema = S.problemaSenha(c.senha, { email, nome: perfil.nome });
     if (problema) throw erro(400, problema);
@@ -671,6 +675,12 @@ app.post('/api/conta/entrar', assinc(async (req, res) => {
     }
     if (!ok || !u) { await esperar(300 + Math.random() * 400); throw erro(401, 'E-mail ou senha incorretos'); }
     if (u.bloqueado) throw erro(403, 'Esta conta está bloqueada. Fale com a Gallad 3D pelo WhatsApp.');
+    // Equipe definida pela variável ADMIN_EMAILS
+    if (!u.senhaEnv) {
+        const naLista = ADMIN_EMAILS.includes(String(u.email || '').toLowerCase());
+        if (naLista && u.papel !== 'admin') { u.papel = 'admin'; u.adminPorLista = true; }
+        else if (!naLista && u.adminPorLista && u.papel === 'admin') { u.papel = 'cliente'; u.adminPorLista = false; u.sessaoVersao = (u.sessaoVersao || 1) + 1; }
+    }
 
     if (u.totpAtivo && !DESATIVAR_2FA) {
         if (!codigo) throw erro(401, 'Digite o código do aplicativo autenticador', { precisa2fa: true });
