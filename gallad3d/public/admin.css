@@ -259,3 +259,5 @@ img { display: block; max-width: 100%; }
 .giro-previa { width: 100%; max-width: 320px; aspect-ratio: 3 / 4; border-radius: 14px; overflow: hidden; background: #eeece8; cursor: ew-resize; touch-action: pan-y; margin-bottom: 10px; }
 .giro-previa img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .foto-xadrez { background: repeating-conic-gradient(#2a2a30 0 25%, #1c1c21 0 50%) 0 0 / 16px 16px; }
+.sub-vis { font-size: .74rem; letter-spacing: .14em; text-transform: uppercase; color: var(--ouro, #d9ab4f); margin: 18px 0 6px; }
+.grade-vis { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 18px; }

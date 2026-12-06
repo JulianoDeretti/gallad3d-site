@@ -44,6 +44,20 @@ const urlImg = (id) => ehExemplo(id) ? `/exemplos/${encodeURIComponent(id)}.webp
 const urlMini = (id) => ehExemplo(id) ? `/exemplos/${encodeURIComponent(id)}-m.webp` : urlImg(id) + '/m';
 const reduzMovimento = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coresPublicas = () => estado.config.mostrarCores !== false;
+// Liga/desliga da equipe (Configurações → O que aparece no site) e opções de cada peça
+const vis = (k) => !(estado.config.visivel && estado.config.visivel[k] === false);
+const opcao = (p, k) => vis(k) && !(p && p.opcoes && p.opcoes[k] === false);
+const SECOES = { abertura: '#inicio', faixa: '.faixa', destaques: '#destaques-secao', pecas: '#pecas', ocasioes: '#ocasioes', filamentos: '#filamentos', comoFunciona: '#como-funciona', sobMedida: '#sob-medida', sobre: '#sobre', depoimentos: '#depoimentos-secao', duvidas: '#duvidas', contato: '#contato', whatsFlutuante: '.whats-flutuante' };
+function aplicarVisibilidade() {
+    for (const [k, sel] of Object.entries(SECOES)) {
+        if (vis(k)) continue;
+        $$(sel).forEach(el => { el.hidden = true; el.style.display = 'none'; });
+        if (sel.startsWith('#')) $$(`#menu a[href="${sel}"]`).forEach(a => { a.hidden = true; a.style.display = 'none'; });
+    }
+    if (!vis('busca')) { const b = $('#busca'); if (b) (b.closest('.busca') || b.parentElement).style.display = 'none'; }
+    if (!vis('filtroCategorias')) $('#filtro-categorias').style.display = 'none';
+    if (!vis('filtroFilamento')) $('#filtro-cores-bloco').style.display = 'none';
+}
 const podeEscolherCor = (p) => coresPublicas() && estado.config.clienteEscolheCor !== false && p.escolhaCor !== false;
 const moeda = (n) => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const corPorId = (id) => estado.cores.find(c => c.id === id);
@@ -64,6 +78,7 @@ function menorPreco(p) {
 }
 
 function precoCartao(p) {
+    if (!opcao(p, 'precoCartao') || !opcao(p, 'preco')) return '';
     const m = menorPreco(p);
     if (!m) return '<span class="peca-preco consulta">Sob consulta</span>';
     return `<span class="peca-preco">${m.varios ? '<small>a partir de</small>' : ''}${moeda(m.min)}</span>`;
@@ -179,7 +194,7 @@ function renderFaq() {
 
 function cardPeca(p) {
     const cat = catPorId(p.categoriaId);
-    const cores = p.escolhaCor === false ? [] : tiposDaPeca(p).flatMap(t => coresDoTipo(t.id));
+    const cores = p.escolhaCor === false || !vis('coresCartao') ? [] : tiposDaPeca(p).flatMap(t => coresDoTipo(t.id));
     const foto = p.fotos && p.fotos[0]
         ? `<img src="${urlMini(p.fotos[0])}" alt="${esc(p.nome)}" loading="lazy" decoding="async">`
         : `<div class="sem-foto"><img src="/img/gd.webp" alt="" class="sem-foto-gd" loading="lazy"><small>${esc(cat ? cat.nome : 'Gallad 3D')}</small></div>`;
@@ -189,12 +204,12 @@ function cardPeca(p) {
             <div class="peca-foto tilt" ${p.giro && p.giro.length > 3 ? `data-giro-card="${esc(p.id)}"` : ''}>
                 ${foto}
                 <span class="brilho-3d" aria-hidden="true"></span>
-                <div class="selos">
+                <div class="selos" ${vis('selos') ? '' : 'hidden'}>
                     ${p.giro && p.giro.length > 3 ? '<span class="selo selo-3d">Giro 360°</span>' : p.modelo ? '<span class="selo selo-3d">3D 360°</span>' : (p.fotos || []).length ? '<span class="selo selo-3d">Foto 3D</span>' : ''}
                     ${DISP[p.disponibilidade] ? `<span class="selo ${DISP[p.disponibilidade][1]}">${DISP[p.disponibilidade][0]}</span>` : ''}
                     ${p.personalizavel ? '<span class="selo">Personalizável</span>' : ''}
                 </div>
-                ${p.fotos && p.fotos.length > 1 ? `<span class="qtd-fotos">${p.fotos.length} fotos</span>` : ''}
+                ${p.fotos && p.fotos.length > 1 && vis('qtdFotos') ? `<span class="qtd-fotos">${p.fotos.length} fotos</span>` : ''}
             </div>
             <div class="peca-info">
                 ${cat ? `<div class="peca-cat">${esc(cat.nome)}</div>` : ''}
@@ -238,7 +253,7 @@ function corDaImagem(url) {
 
 let vitrine = { i: 0, lista: [], timer: null };
 function renderDestaques() {
-    const d = estado.pecas.filter(p => p.destaque && (p.fotos || []).length);
+    const d = vis('destaques') ? estado.pecas.filter(p => p.destaque && (p.fotos || []).length) : [];
     vitrine.lista = d;
     $('#destaques-secao').hidden = d.length < 2;
     if (d.length < 2) return;
@@ -324,7 +339,7 @@ function renderOcasioes() {
     const atual = cats.find(x => x.c.id === ocasiaoAtual);
     $('#ocasioes-abas').innerHTML = cats.map(({ c, pecas }) => `
         <button type="button" role="tab" class="ocasiao-aba ${c.id === ocasiaoAtual ? 'ativo' : ''}" aria-selected="${c.id === ocasiaoAtual}" data-ocasiao="${esc(c.id)}">
-            <span>${esc(c.nome)}</span><small>${pecas.length}</small>
+            <span>${esc(c.nome)}</span>${vis('contagem') ? `<small>${pecas.length}</small>` : ''}
         </button>`).join('');
     const fundo = $('#ocasioes-fundo');
     const url = urlImg(atual.pecas[0].fotos[0]);
@@ -343,7 +358,7 @@ function renderOcasioes() {
                 <i aria-hidden="true">→</i>
             </button></li>`).join('')}
         </ul>
-        <button type="button" class="botao botao-contorno botao-largo" data-ver-cat="${esc(atual.c.id)}">Ver todas de ${esc(atual.c.nome)} (${atual.pecas.length})</button>`;
+        <button type="button" class="botao botao-contorno botao-largo" data-ver-cat="${esc(atual.c.id)}">Ver todas de ${esc(atual.c.nome)}${vis('contagem') ? ` (${atual.pecas.length})` : ''}</button>`;
 }
 
 function iniciarOcasioes() {
@@ -363,11 +378,11 @@ function renderFiltros() {
     const contar = (id) => estado.pecas.filter(p => p.categoriaId === id).length;
     const cats = estado.categorias.filter(c => contar(c.id) > 0);
     $('#filtro-categorias').innerHTML =
-        `<button type="button" class="chip ${f.cat === 'todas' ? 'ativo' : ''}" data-cat="todas" aria-pressed="${f.cat === 'todas'}">Todas <span class="n">${estado.pecas.length}</span></button>` +
-        cats.map(c => `<button type="button" class="chip ${f.cat === c.id ? 'ativo' : ''}" data-cat="${esc(c.id)}" aria-pressed="${f.cat === c.id}">${esc(c.nome)} <span class="n">${contar(c.id)}</span></button>`).join('');
+        `<button type="button" class="chip ${f.cat === 'todas' ? 'ativo' : ''}" data-cat="todas" aria-pressed="${f.cat === 'todas'}">Todas${vis('contagem') ? ` <span class="n">${estado.pecas.length}</span>` : ''}</button>` +
+        cats.map(c => `<button type="button" class="chip ${f.cat === c.id ? 'ativo' : ''}" data-cat="${esc(c.id)}" aria-pressed="${f.cat === c.id}">${esc(c.nome)}${vis('contagem') ? ` <span class="n">${contar(c.id)}</span>` : ''}</button>`).join('');
 
     const tipos = estado.filamentos.filter(t => estado.pecas.some(p => (p.tipos || []).includes(t.id)));
-    $('#filtro-cores-bloco').hidden = tipos.length < 2;
+    $('#filtro-cores-bloco').hidden = tipos.length < 2 || !vis('filtroFilamento');
     $('.filtro-cores-rotulo').textContent = 'Filamento:';
     $('#filtro-cores').innerHTML = tipos.map(t => `<button type="button" class="chip chip-pequeno ${f.tipo === t.id ? 'ativo' : ''}" data-tipo="${esc(t.id)}" aria-pressed="${f.tipo === t.id}">${esc(t.nome)}</button>`).join('');
 }
@@ -639,11 +654,11 @@ function mensagemPeca(p) {
     return [
         `Olá, Gallad 3D! Tenho interesse nesta peça:`,
         `• ${p.nome}`,
-        tipo ? `• Filamento: ${tipo.nome}` : null,
+        tipo && opcao(p, 'filamento') ? `• Filamento: ${tipo.nome}` : null,
         cor ? `• Cor: ${cor.nome}` : (podeEscolherCor(p) ? null : (p.escolhaCor === false ? '• Cores como na foto' : '• Cor: a combinar')),
         escolha.pers ? `• Personalização: ${escolha.pers}` : null,
-        `• Quantidade: ${escolha.qtd}`,
-        preco !== null ? `• Preço no site: ${moeda(preco)} cada` : null,
+        opcao(p, 'quantidade') ? `• Quantidade: ${escolha.qtd}` : null,
+        preco !== null && opcao(p, 'preco') ? `• Preço no site: ${moeda(preco)} cada` : null,
         ``,
         `${location.origin}/p/${p.id}`
     ].filter(l => l !== null).join('\n');
@@ -661,7 +676,7 @@ async function mostrarModelo3D(p) {
     limparVisuais();
     caixa.innerHTML = '<div class="visor-3d" id="visor-3d"><div class="visor-carregando"><span class="girador"></span><span id="visor-status">Carregando modelo 3D…</span></div></div><p class="giro3d-dica">↻ Arraste para girar · pinça ou roda do mouse para zoom</p>';
     try {
-        moduloVisor = moduloVisor || await import('/js/visor3d.min.js?v=5');
+        moduloVisor = moduloVisor || await import('/js/visor3d.min.js?v=6');
         if (!moduloVisor.suportaWebGL()) throw new Error('Seu navegador não mostra modelos 3D. Veja as fotos.');
         const buf = await moduloVisor.baixarModelo(p.modelo);
         if (pecaAberta !== p || !$('#visor-3d')) return;
@@ -694,7 +709,7 @@ async function mostrarFoto3D(p, k = 0) {
         <p class="giro3d-dica">↔ Arraste para ver a foto em relevo 3D</p>`;
     $$('[data-foto3d]', caixa).forEach(b => b.addEventListener('click', () => mostrarFoto3D(p, Number(b.dataset.foto3d))));
     try {
-        moduloVisor = moduloVisor || await import('/js/visor3d.min.js?v=5');
+        moduloVisor = moduloVisor || await import('/js/visor3d.min.js?v=6');
         if (!moduloVisor.suportaWebGL()) throw new Error('webgl');
         if (pecaAberta !== p || !$('#foto3d')) return;
         const usarRecorte = k === 0 && p.recorte;
@@ -711,13 +726,15 @@ async function mostrarFoto3D(p, k = 0) {
 function renderPeca(p) {
     const cat = catPorId(p.categoriaId);
     const tipos = tiposDaPeca(p);
-    const temModelo = Boolean(p.modelo);
-    const temGiro = (p.giro || []).length > 3;
+    const temModelo = Boolean(p.modelo) && vis('modelo3d');
+    const temGiro = (p.giro || []).length > 3 && vis('giro');
     const temFotos = (p.fotos || []).length > 0;
+    const temFoto3d = temFotos && vis('foto3d');
+    const mostraFilamento = opcao(p, 'filamento');
     const abas = [
         temGiro && ['giro', icones.giro, 'Giro 360°'],
         temModelo && ['modelo', icones.cubo, 'Modelo 3D'],
-        temFotos && ['foto3d', icones.relevo, 'Foto 3D'],
+        temFoto3d && ['foto3d', icones.relevo, 'Foto 3D'],
         ['fotos', icones.fotos, temFotos ? 'Fotos' : 'Fotos 3D']
     ].filter(Boolean);
     const primeira = abas[0][0];
@@ -737,28 +754,28 @@ function renderPeca(p) {
                     ${cat ? `<p class="rotulo">${esc(cat.nome)}</p>` : ''}
                     <h2 id="peca-nome">${esc(p.nome)}</h2>
                 </div>
-                <div id="preco-peca"></div>
+                <div id="preco-peca" ${opcao(p, 'preco') ? '' : 'hidden'}></div>
                 ${p.descricao ? `<p class="peca-descricao">${esc(p.descricao)}</p>` : ''}
                 ${tipos.length ? `
-                    <div>
+                    <div ${mostraFilamento ? '' : 'hidden'}>
                         <div class="titulo-pequeno"><span>1. Escolha o filamento</span></div>
                         <div class="escolha-tipos" role="radiogroup" aria-label="Filamento">
                             ${tipos.map(t => { const v = (p.precos || {})[t.id]; return `
                                 <button type="button" role="radio" class="op-tipo" data-escolher-tipo="${esc(t.id)}" aria-checked="false">
                                     <strong>${esc(t.nome)}</strong>
-                                    <span>${typeof v === 'number' ? moeda(v) : 'Sob consulta'}</span>
+                                    ${opcao(p, 'preco') ? `<span>${typeof v === 'number' ? moeda(v) : 'Sob consulta'}</span>` : ''}
                                     <small>${esc(VISUAL_NOME[t.visual] || '')}</small>
                                 </button>`; }).join('')}
                         </div>
                         <p class="tipo-info" id="tipo-info"></p>
                     </div>
                     <div id="bloco-cores"></div>` : ''}
-                ${p.personalizavel ? `
+                ${p.personalizavel && vis('personalizacao') ? `
                     <div class="campo campo-personalizar">
                         <label for="campo-pers">Personalização (nome, frase…)</label>
                         <input id="campo-pers" maxlength="80" placeholder="Ex.: Maria">
                     </div>` : ''}
-                <div>
+                <div ${opcao(p, 'quantidade') ? '' : 'hidden'}>
                     <div class="titulo-pequeno"><span>Quantidade</span></div>
                     <div class="quantidade">
                         <button type="button" data-qtd="-1" aria-label="Diminuir">−</button>
@@ -766,11 +783,11 @@ function renderPeca(p) {
                         <button type="button" data-qtd="1" aria-label="Aumentar">+</button>
                     </div>
                 </div>
-                ${ficha.length ? `<div class="ficha">${ficha.map(([k, v]) => `<div><small>${k}</small><span>${esc(v)}</span></div>`).join('')}</div>` : ''}
+                ${ficha.length && vis('ficha') ? `<div class="ficha">${ficha.map(([k, v]) => `<div><small>${k}</small><span>${esc(v)}</span></div>`).join('')}</div>` : ''}
                 <div class="peca-acoes">
-                    <a class="botao botao-whats botao-largo" id="btn-pedir" href="#" target="_blank" rel="noopener">${icones.whats} Pedir pelo WhatsApp</a>
-                    <button type="button" class="botao botao-contorno botao-largo" id="btn-orcar">Pedir orçamento pelo site</button>
-                    <button type="button" class="botao botao-texto" id="btn-compartilhar">${icones.compartilhar} Compartilhar esta peça</button>
+                    <a class="botao botao-whats botao-largo" id="btn-pedir" href="#" target="_blank" rel="noopener" ${vis('botaoWhats') ? '' : 'hidden'}>${icones.whats} Pedir pelo WhatsApp</a>
+                    <button type="button" class="botao botao-contorno botao-largo" id="btn-orcar" ${vis('botaoOrcamento') && vis('sobMedida') ? '' : 'hidden'}>Pedir orçamento pelo site</button>
+                    <button type="button" class="botao botao-texto" id="btn-compartilhar" ${opcao(p, 'compartilhar') ? '' : 'hidden'}>${icones.compartilhar} Compartilhar esta peça</button>
                 </div>
             </div>
         </div>`;
@@ -792,7 +809,7 @@ function renderPeca(p) {
             ? '<p class="nota-cor">🎨 Esta peça é feita com as cores da foto.</p>'
             : '<p class="nota-cor">🎨 A cor é combinada com você no atendimento pelo WhatsApp.</p>';
         if ($('#bloco-cores')) $('#bloco-cores').innerHTML = !podeEscolherCor(p) || !cores.length ? notaCor : `
-            <div class="titulo-pequeno"><span>2. Escolha a cor</span><em id="cor-escolhida">${escolha.cor && corPorId(escolha.cor) ? esc(corPorId(escolha.cor).nome) : 'Toque em uma cor'}</em></div>
+            <div class="titulo-pequeno"><span>${mostraFilamento ? '2. ' : ''}Escolha a cor</span><em id="cor-escolhida">${escolha.cor && corPorId(escolha.cor) ? esc(corPorId(escolha.cor).nome) : 'Toque em uma cor'}</em></div>
             <div class="escolha-cores">${cores.map(c => `<button type="button" class="bolinha ${tipo.visual} ${escolha.cor === c.id ? 'ativo' : ''}" data-escolher-cor="${esc(c.id)}" style="background:${fundoCor(c)}" title="${esc(c.nome)}" aria-label="${esc(c.nome)}" aria-pressed="${escolha.cor === c.id}"></button>`).join('')}</div>`;
         $$('[data-escolher-cor]', caixa).forEach(b => b.addEventListener('click', () => { escolha.cor = b.dataset.escolherCor; atualizar(); }));
         $('#btn-pedir').href = linkWhats(mensagemPeca(p));
@@ -1120,22 +1137,25 @@ async function iniciar() {
     if (rSite.value.status === 401) { mostrarPortao(rSite.value.dados.config || {}); carregador.fechar(); return; }
 
     Object.assign(estado, rSite.value.dados);
+    if (!vis('carregador')) carregador.fechar();
     aplicarConfig();
+    aplicarVisibilidade();
     aplicarUsuario();
     renderFaixa();
     renderPassos();
-    iniciarCine();
+    if (vis('abertura')) iniciarCine();
     renderDestaques();
     renderFiltros();
     renderGrade();
-    renderOcasioes();
-    renderFilamentos();
+    if (vis('ocasioes')) renderOcasioes();
+    if (vis('filamentos')) renderFilamentos();
     if (podeEscolherCor({})) $('#pecas-sub').textContent = 'Escolha o filamento e a cor de cada peça. Toque para girar em 3D e ver os detalhes.';
     const imgCine = $('#cine-real');
     if (imgCine.src && !imgCine.complete) { imgCine.addEventListener('load', () => carregador.fechar(), { once: true }); imgCine.addEventListener('error', () => carregador.fechar(), { once: true }); }
     else carregador.fechar();
     renderDepoimentos();
     renderFaq();
+    aplicarVisibilidade();
     lerHash();
     if (location.hash === '#sob-medida') setTimeout(() => $('#sob-medida').scrollIntoView(), 100);
 }

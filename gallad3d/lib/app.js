@@ -113,6 +113,7 @@ const CONFIG_PADRAO = {
     mostrarCores: true,
     clienteEscolheCor: true,
     mostrarNotas: true,
+    visivel: {},
     logoId: null,
     heroPecaId: null,
     semeado: false,
@@ -324,6 +325,14 @@ async function migrarParaV5(cfgAntiga) {
     return cfg;
 }
 
+// Partes do site que a equipe liga e desliga em Configurações → "O que aparece no site"
+const CHAVES_VISIVEL = [
+    'carregador', 'abertura', 'faixa', 'destaques', 'pecas', 'ocasioes', 'filamentos', 'comoFunciona', 'sobMedida', 'sobre', 'depoimentos', 'duvidas', 'contato', 'whatsFlutuante',
+    'busca', 'filtroCategorias', 'filtroFilamento', 'contagem', 'precoCartao', 'coresCartao', 'selos', 'qtdFotos',
+    'preco', 'filamento', 'quantidade', 'personalizacao', 'ficha', 'botaoWhats', 'botaoOrcamento', 'compartilhar', 'foto3d', 'giro', 'modelo3d'
+];
+const OPCOES_PECA = ['preco', 'filamento', 'quantidade', 'compartilhar'];
+
 const porOrdem = (a, b) => (a.ordem ?? 999) - (b.ordem ?? 999) || String(a.criadoEm || '').localeCompare(String(b.criadoEm || ''));
 
 // ──────────────────────────────────────
@@ -358,6 +367,7 @@ const VALIDAR = {
             giro: listaIds(c.giro, 72),
             giroCompleto: Boolean(c.giroCompleto),
             escolhaCor: c.escolhaCor === undefined ? true : Boolean(c.escolhaCor),
+            opcoes: Object.fromEntries(OPCOES_PECA.map(k => [k, !(c.opcoes && c.opcoes[k] === false)])),
             destaque: Boolean(c.destaque),
             personalizavel: Boolean(c.personalizavel),
             publicada: c.publicada === undefined ? true : Boolean(c.publicada),
@@ -1029,6 +1039,10 @@ app.put('/api/admin/config', assinc(async (req, res) => {
     if (c.exigirLogin !== undefined) novo.exigirLogin = Boolean(c.exigirLogin);
     if (c.mostrarCores !== undefined) novo.mostrarCores = Boolean(c.mostrarCores);
     if (c.mostrarNotas !== undefined) novo.mostrarNotas = Boolean(c.mostrarNotas);
+    if (c.visivel && typeof c.visivel === 'object') {
+        novo.visivel = {};
+        for (const k of CHAVES_VISIVEL) if (c.visivel[k] !== undefined) novo.visivel[k] = Boolean(c.visivel[k]);
+    }
     if (c.clienteEscolheCor !== undefined) novo.clienteEscolheCor = Boolean(c.clienteEscolheCor);
     if (c.heroPecaId !== undefined) novo.heroPecaId = idValido(c.heroPecaId) ? c.heroPecaId : null;
     await motor.salvarConfig(novo);

@@ -29,6 +29,49 @@ function esc(v) {
     return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 const normalizar = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+// Partes do site que podem ser ligadas e desligadas
+const GRUPOS_VISIVEL = [
+    ['Seções da página', [
+        ['carregador', 'Tela de carregamento', 'A animação do logo GD ao abrir o site'],
+        ['abertura', 'Abertura de cinema', 'A peça sendo "impressa" conforme rola a página'],
+        ['faixa', 'Faixa de destaques', 'A faixa dourada com as frases que passam'],
+        ['destaques', 'Vitrine de destaques'],
+        ['pecas', 'Portfólio (todas as peças)'],
+        ['ocasioes', 'Uma peça para cada ocasião'],
+        ['filamentos', 'Filamentos e cores'],
+        ['comoFunciona', 'Como funciona'],
+        ['sobMedida', 'Sob medida / orçamento'],
+        ['sobre', 'Quem somos'],
+        ['depoimentos', 'Depoimentos'],
+        ['duvidas', 'Dúvidas frequentes'],
+        ['contato', 'Contato'],
+        ['whatsFlutuante', 'Botão flutuante do WhatsApp']
+    ]],
+    ['Portfólio e cartões das peças', [
+        ['busca', 'Campo de busca'],
+        ['filtroCategorias', 'Filtro por categoria'],
+        ['filtroFilamento', 'Filtro por filamento'],
+        ['contagem', 'Quantidade de peças', 'Os números ao lado das categorias (ex.: Natal 6)'],
+        ['precoCartao', 'Preço nos cartões'],
+        ['coresCartao', 'Bolinhas de cor nos cartões'],
+        ['selos', 'Selos (Foto 3D, Giro 360°, Personalizável…)'],
+        ['qtdFotos', 'Quantidade de fotos ("3 fotos")']
+    ]],
+    ['Página de cada peça', [
+        ['preco', 'Preço'],
+        ['filamento', 'Escolher o filamento'],
+        ['quantidade', 'Escolher a quantidade'],
+        ['personalizacao', 'Campo de personalização'],
+        ['ficha', 'Ficha (material, tamanho, prazo…)'],
+        ['botaoWhats', 'Botão "Pedir pelo WhatsApp"'],
+        ['botaoOrcamento', 'Botão "Pedir orçamento pelo site"'],
+        ['compartilhar', 'Botão compartilhar'],
+        ['giro', 'Giro 360° (vídeo)'],
+        ['modelo3d', 'Modelo 3D'],
+        ['foto3d', 'Foto 3D']
+    ]]
+];
+
 const ehExemplo = (id) => String(id).startsWith('ex-');
 const urlImg = (id) => ehExemplo(id) ? `/exemplos/${encodeURIComponent(id)}.webp` : '/api/imagens/' + encodeURIComponent(id);
 const urlMini = (id) => ehExemplo(id) ? `/exemplos/${encodeURIComponent(id)}-m.webp` : urlImg(id) + '/m';
@@ -331,6 +374,8 @@ function editarPeca(peca) {
                         <div class="prefixo"><span>R$</span><input type="text" inputmode="decimal" data-preco-tipo="${esc(f.id)}" value="${typeof (p.precos || {})[f.id] === 'number' ? String(p.precos[f.id]).replace('.', ',') : ''}" placeholder="sob consulta"></div>
                     </div>`).join('')}</div>` : '<span class="dica">Cadastre os tipos de filamento na aba “Filamentos” primeiro.</span>'}
                 <label class="interruptor"><input type="checkbox" id="ed-apartir" ${p.precoAPartir ? 'checked' : ''}><span class="trilho"></span><span>Mostrar como “a partir de”<small>Para peças cujo preço varia por tamanho ou personalização</small></span></label>
+ ${[['preco', 'Mostrar o preço desta peça'], ['filamento', 'Cliente escolhe o filamento'], ['quantidade', 'Cliente escolhe a quantidade'], ['compartilhar', 'Botão compartilhar']].map(([k, nome]) => `
+                <label class="interruptor"><input type="checkbox" data-opcao="${k}" ${(p.opcoes || {})[k] !== false ? 'checked' : ''}><span class="trilho"></span><span>${nome}</span></label>`).join('')}
                 <label class="interruptor"><input type="checkbox" id="ed-escolhacor" ${p.escolhaCor !== false ? 'checked' : ''}><span class="trilho"></span><span>Cliente escolhe a cor desta peça<small>Desligue para peças pintadas à mão ou com cores fixas — o site mostra “feita com as cores da foto”.${D().config.clienteEscolheCor === false || D().config.mostrarCores === false ? ' <strong>Atenção: a escolha de cor está desligada para o site todo em Configurações.</strong>' : ''}</small></span></label>
             </div>
             <div class="duplo">
@@ -381,6 +426,7 @@ function editarPeca(peca) {
                 recorte: editor.recorte,
                 fotoCostas: editor.fotoCostas,
                 escolhaCor: $('#ed-escolhacor').checked,
+                opcoes: Object.fromEntries($$('[data-opcao]').map(el => [el.dataset.opcao, el.checked])),
                 publicada: $('#ed-pub').checked,
                 destaque: $('#ed-dest').checked,
                 personalizavel: $('#ed-pers').checked
@@ -563,7 +609,7 @@ function desenharModelo() {
 
 async function mostrarPreviaModelo(m) {
     try {
-        const visor = await import('/js/visor3d.min.js?v=5');
+        const visor = await import('/js/visor3d.min.js?v=6');
         if (!visor.suportaWebGL()) throw new Error('sem WebGL');
         const buf = await visor.baixarModelo(m);
         const caixa = $('#visor-admin');
@@ -988,6 +1034,15 @@ function renderConfig() {
                 <label class="interruptor"><input type="checkbox" id="cfg-exigir" ${c.exigirLogin ? 'checked' : ''}><span class="trilho"></span><span>Exigir login para ver o site<small>Ligado: só quem tem conta vê as peças. Desligado: qualquer pessoa vê o portfólio (melhor para Google e Instagram) e o login é pedido só na hora do orçamento.</small></span></label>
             </section>
             <section class="secao-form">
+                <h3>👁️ O que aparece no site</h3>
+                <p>Ligue ou desligue cada parte do site. Desligado = some para os clientes (nada é apagado; é só ligar de novo).</p>
+                ${GRUPOS_VISIVEL.map(([titulo, itens]) => `
+                    <h4 class="sub-vis">${titulo}</h4>
+                    <div class="grade-vis">${itens.map(([k, nome, dica]) => `
+                        <label class="interruptor"><input type="checkbox" data-vis="${k}" ${(c.visivel || {})[k] !== false ? 'checked' : ''}><span class="trilho"></span><span>${nome}${dica ? `<small>${dica}</small>` : ''}</span></label>`).join('')}
+                    </div>`).join('')}
+            </section>
+            <section class="secao-form">
                 <h3>🎨 Cores</h3>
                 <p>Quais cores existem hoje vocês controlam na aba “Filamentos” (cada cor tem o botão de disponível). Aqui vocês decidem o que o cliente vê.</p>
                 <label class="interruptor"><input type="checkbox" id="cfg-mostrarcores" ${c.mostrarCores !== false ? 'checked' : ''}><span class="trilho"></span><span>Mostrar as cores ao público<small>Desligado: o site não mostra nenhuma cor — nem na seção de filamentos, nem nas peças. A cor é combinada no WhatsApp.</small></span></label>
@@ -1068,6 +1123,7 @@ function renderConfig() {
         corpo.exigirLogin = $('#cfg-exigir').checked;
         corpo.mostrarCores = $('#cfg-mostrarcores').checked;
         corpo.mostrarNotas = $('#cfg-notas').checked;
+        corpo.visivel = Object.fromEntries($$('[data-vis]').map(el => [el.dataset.vis, el.checked]));
         corpo.clienteEscolheCor = $('#cfg-escolhacor').checked;
         corpo.heroPecaId = $('#cfg-heroi').value || null;
         try {
