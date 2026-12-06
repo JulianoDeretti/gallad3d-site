@@ -447,6 +447,11 @@ async function usuarioDaSessao(req) {
     const u = await motor.obter('usuarios', sess.uid);
     if (!u || u.bloqueado || (u.sessaoVersao || 1) !== sess.v) return null;
     if (u.senhaEnv && (!ADMIN_SENHA || ADMIN_SENHA.length < SENHA_ADMIN_MINIMA)) return null;
+    // Saiu da lista ADMIN_EMAILS: perde o acesso de administrador na hora e precisa entrar de novo
+    if (u.adminPorLista && u.papel === 'admin' && !ADMIN_EMAILS.includes(String(u.email || '').toLowerCase())) {
+        await motor.salvar('usuarios', { ...u, papel: 'cliente', adminPorLista: false, sessaoVersao: (u.sessaoVersao || 1) + 1 });
+        return null;
+    }
     req._usuario = u;
     return u;
 }
