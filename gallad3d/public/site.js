@@ -104,15 +104,26 @@ async function api(metodo, caminho, corpo) {
 
 // ══════════ Configurações e conta ══════════
 
+// Navegar é livre; o cadastro é pedido só na hora de pedir (peça) ou de mandar mensagem (WhatsApp geral)
+const precisaCadastro = (tipo) => !estado.usuario && estado.config[tipo === 'pedir' ? 'loginParaPedir' : 'loginParaWhats'] !== false;
+const urlCadastro = (volta) => '/entrar?voltar=' + encodeURIComponent(volta || '/' + location.hash) + '#criar';
+function linkContato(a, mensagem) {
+    if (precisaCadastro('whats')) {
+        a.href = urlCadastro(); a.removeAttribute('target'); a.title = 'Crie sua conta grátis para conversar com a Gallad 3D';
+    } else { a.href = linkWhats(mensagem); a.target = '_blank'; a.rel = 'noopener'; a.removeAttribute('title'); }
+}
+
 function aplicarConfig() {
     const c = estado.config;
     $$('[data-cfg]').forEach(el => { const v = c[el.dataset.cfg]; if (v) el.textContent = v; });
-    $$('[data-whats]').forEach(a => { a.href = linkWhats(c.mensagemWhatsapp); a.target = '_blank'; a.rel = 'noopener'; });
+    $$('[data-whats]').forEach(a => linkContato(a, c.mensagemWhatsapp));
     const paragrafos = String(c.sobreTexto || '').split(/\n\s*\n/).filter(Boolean);
     if ($('#sobre-texto')) $('#sobre-texto').innerHTML = paragrafos.map(p => `<p>${esc(p)}</p>`).join('');
     if (c.logoId) $$('.logo-topo, .logo-rodape').forEach(img => { img.src = urlImg(c.logoId); });
 
-    const botoes = [`<a class="botao botao-ouro" href="${linkWhats(c.mensagemWhatsapp)}" target="_blank" rel="noopener">${icones.whats} Chamar no WhatsApp</a>`];
+    const botoes = [precisaCadastro('whats')
+        ? `<a class="botao botao-ouro" href="${urlCadastro()}">${icones.whats} Criar conta e chamar no WhatsApp</a>`
+        : `<a class="botao botao-ouro" href="${linkWhats(c.mensagemWhatsapp)}" target="_blank" rel="noopener">${icones.whats} Chamar no WhatsApp</a>`];
     if (c.instagram) botoes.push(`<a class="botao botao-contorno" href="https://instagram.com/${encodeURIComponent(c.instagram)}" target="_blank" rel="noopener">${icones.insta} @${esc(c.instagram)}</a>`);
     if (c.email) botoes.push(`<a class="botao botao-contorno" href="mailto:${esc(c.email)}">${icones.email} E-mail</a>`);
     if ($('#contato-botoes')) $('#contato-botoes').innerHTML = botoes.join('');
@@ -676,7 +687,7 @@ async function mostrarModelo3D(p) {
     limparVisuais();
     caixa.innerHTML = '<div class="visor-3d" id="visor-3d"><div class="visor-carregando"><span class="girador"></span><span id="visor-status">Carregando modelo 3D…</span></div></div><p class="giro3d-dica">↻ Arraste para girar · pinça ou roda do mouse para zoom</p>';
     try {
-        moduloVisor = moduloVisor || await import('/js/visor3d.min.js?v=6');
+        moduloVisor = moduloVisor || await import('/js/visor3d.min.js?v=7');
         if (!moduloVisor.suportaWebGL()) throw new Error('Seu navegador não mostra modelos 3D. Veja as fotos.');
         const buf = await moduloVisor.baixarModelo(p.modelo);
         if (pecaAberta !== p || !$('#visor-3d')) return;
@@ -709,7 +720,7 @@ async function mostrarFoto3D(p, k = 0) {
         <p class="giro3d-dica">↔ Arraste para ver a foto em relevo 3D</p>`;
     $$('[data-foto3d]', caixa).forEach(b => b.addEventListener('click', () => mostrarFoto3D(p, Number(b.dataset.foto3d))));
     try {
-        moduloVisor = moduloVisor || await import('/js/visor3d.min.js?v=6');
+        moduloVisor = moduloVisor || await import('/js/visor3d.min.js?v=7');
         if (!moduloVisor.suportaWebGL()) throw new Error('webgl');
         if (pecaAberta !== p || !$('#foto3d')) return;
         const usarRecorte = k === 0 && p.recorte;
@@ -785,7 +796,10 @@ function renderPeca(p) {
                 </div>
                 ${ficha.length && vis('ficha') ? `<div class="ficha">${ficha.map(([k, v]) => `<div><small>${k}</small><span>${esc(v)}</span></div>`).join('')}</div>` : ''}
                 <div class="peca-acoes">
-                    <a class="botao botao-whats botao-largo" id="btn-pedir" href="#" target="_blank" rel="noopener" ${vis('botaoWhats') ? '' : 'hidden'}>${icones.whats} Pedir pelo WhatsApp</a>
+                    ${precisaCadastro('pedir') ? `
+                    <a class="botao botao-whats botao-largo" id="btn-pedir" href="${urlCadastro('/#peca/' + p.id)}" data-cadastro ${vis('botaoWhats') ? '' : 'hidden'}>${icones.whats} Criar conta grátis e pedir</a>
+                    <p class="nota-cadastro" ${vis('botaoWhats') ? '' : 'hidden'}>Leva 1 minuto e você volta direto para esta peça. Já tem conta? <a href="${'/entrar?voltar=' + encodeURIComponent('/#peca/' + p.id)}">Entrar</a></p>` : `
+                    <a class="botao botao-whats botao-largo" id="btn-pedir" href="#" target="_blank" rel="noopener" ${vis('botaoWhats') ? '' : 'hidden'}>${icones.whats} Pedir pelo WhatsApp</a>`}
                     <button type="button" class="botao botao-contorno botao-largo" id="btn-orcar" ${vis('botaoOrcamento') && vis('sobMedida') ? '' : 'hidden'}>Pedir orçamento pelo site</button>
                     <button type="button" class="botao botao-texto" id="btn-compartilhar" ${opcao(p, 'compartilhar') ? '' : 'hidden'}>${icones.compartilhar} Compartilhar esta peça</button>
                 </div>
@@ -812,7 +826,7 @@ function renderPeca(p) {
             <div class="titulo-pequeno"><span>${mostraFilamento ? '2. ' : ''}Escolha a cor</span><em id="cor-escolhida">${escolha.cor && corPorId(escolha.cor) ? esc(corPorId(escolha.cor).nome) : 'Toque em uma cor'}</em></div>
             <div class="escolha-cores">${cores.map(c => `<button type="button" class="bolinha ${tipo.visual} ${escolha.cor === c.id ? 'ativo' : ''}" data-escolher-cor="${esc(c.id)}" style="background:${fundoCor(c)}" title="${esc(c.nome)}" aria-label="${esc(c.nome)}" aria-pressed="${escolha.cor === c.id}"></button>`).join('')}</div>`;
         $$('[data-escolher-cor]', caixa).forEach(b => b.addEventListener('click', () => { escolha.cor = b.dataset.escolherCor; atualizar(); }));
-        $('#btn-pedir').href = linkWhats(mensagemPeca(p));
+        if (!$('#btn-pedir').hasAttribute('data-cadastro')) $('#btn-pedir').href = linkWhats(mensagemPeca(p));
         if (visor) { const v = corAtualParaVisor(); visor.definirMaterial(v.hex, v.acabamento); }
     };
 
@@ -824,9 +838,9 @@ function renderPeca(p) {
     $$('[data-qtd]', caixa).forEach(b => b.addEventListener('click', () => {
         escolha.qtd = Math.max(1, Math.min(999, escolha.qtd + Number(b.dataset.qtd)));
         $('#qtd').textContent = escolha.qtd;
-        $('#btn-pedir').href = linkWhats(mensagemPeca(p));
+        if (!$('#btn-pedir').hasAttribute('data-cadastro')) $('#btn-pedir').href = linkWhats(mensagemPeca(p));
     }));
-    $('#campo-pers', caixa)?.addEventListener('input', (e) => { escolha.pers = e.target.value.trim(); $('#btn-pedir').href = linkWhats(mensagemPeca(p)); });
+    $('#campo-pers', caixa)?.addEventListener('input', (e) => { escolha.pers = e.target.value.trim(); if (!$('#btn-pedir').hasAttribute('data-cadastro')) $('#btn-pedir').href = linkWhats(mensagemPeca(p)); });
 
     $$('[data-visual]', caixa).forEach(b => b.addEventListener('click', () => {
         $$('[data-visual]', caixa).forEach(x => { x.classList.toggle('ativo', x === b); x.setAttribute('aria-selected', x === b); });

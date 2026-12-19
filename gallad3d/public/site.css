@@ -863,3 +863,5 @@ body.rolou-muito .whats-flutuante:hover .whats-texto { max-width: 220px; opacity
     .cine-peca { transform: translate(-50%, calc(-50% - var(--final) * 5vh)) scale(calc(.9 + var(--aparece) * .1 - var(--final) * .12)); }
     .cine-final .rotulo { display: none; }
 }
+.nota-cadastro { font-size: .82rem; color: var(--texto-2); text-align: center; margin-top: -4px; }
+.nota-cadastro a { color: var(--ouro-claro); font-weight: 700; }

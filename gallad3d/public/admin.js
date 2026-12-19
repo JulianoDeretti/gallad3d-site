@@ -609,7 +609,7 @@ function desenharModelo() {
 
 async function mostrarPreviaModelo(m) {
     try {
-        const visor = await import('/js/visor3d.min.js?v=6');
+        const visor = await import('/js/visor3d.min.js?v=7');
         if (!visor.suportaWebGL()) throw new Error('sem WebGL');
         const buf = await visor.baixarModelo(m);
         const caixa = $('#visor-admin');
@@ -1031,7 +1031,9 @@ function renderConfig() {
             </section>
             <section class="secao-form">
                 <h3>Acesso ao site</h3>
-                <label class="interruptor"><input type="checkbox" id="cfg-exigir" ${c.exigirLogin ? 'checked' : ''}><span class="trilho"></span><span>Exigir login para ver o site<small>Ligado: só quem tem conta vê as peças. Desligado: qualquer pessoa vê o portfólio (melhor para Google e Instagram) e o login é pedido só na hora do orçamento.</small></span></label>
+                <label class="interruptor"><input type="checkbox" id="cfg-exigir" ${c.exigirLogin ? 'checked' : ''}><span class="trilho"></span><span>Exigir cadastro para ver o site<small>Ligado: só quem tem conta vê as peças. Desligado (recomendado): qualquer pessoa navega e vê tudo; o cadastro é pedido só para pedir ou mandar mensagem.</small></span></label>
+                <label class="interruptor"><input type="checkbox" id="cfg-login-pedir" ${c.loginParaPedir !== false ? 'checked' : ''}><span class="trilho"></span><span>Pedir cadastro para fazer pedido<small>O botão "Pedir pelo WhatsApp" de cada peça leva primeiro para o cadastro grátis (e volta para a peça).</small></span></label>
+                <label class="interruptor"><input type="checkbox" id="cfg-login-whats" ${c.loginParaWhats !== false ? 'checked' : ''}><span class="trilho"></span><span>Pedir cadastro para mandar mensagem<small>Os botões gerais do WhatsApp (topo, botão flutuante e contato) levam primeiro para o cadastro grátis.</small></span></label>
             </section>
             <section class="secao-form">
                 <h3>👁️ O que aparece no site</h3>
@@ -1121,6 +1123,8 @@ function renderConfig() {
         };
         if (logoTemp !== undefined) corpo.logoId = logoTemp;
         corpo.exigirLogin = $('#cfg-exigir').checked;
+        corpo.loginParaPedir = $('#cfg-login-pedir').checked;
+        corpo.loginParaWhats = $('#cfg-login-whats').checked;
         corpo.mostrarCores = $('#cfg-mostrarcores').checked;
         corpo.mostrarNotas = $('#cfg-notas').checked;
         corpo.visivel = Object.fromEntries($$('[data-vis]').map(el => [el.dataset.vis, el.checked]));

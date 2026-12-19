@@ -109,7 +109,9 @@ const CONFIG_PADRAO = {
         { titulo: 'Impressão', texto: 'Sua peça é impressa camada por camada e recebe acabamento com cuidado.' },
         { titulo: 'Entrega', texto: 'Embalamos com carinho e combinamos a retirada ou o envio.' }
     ],
-    exigirLogin: true,
+    exigirLogin: false,
+    loginParaPedir: true,
+    loginParaWhats: true,
     mostrarCores: true,
     clienteEscolheCor: true,
     mostrarNotas: true,
@@ -184,7 +186,7 @@ function criarFilamentosIniciais() {
 }
 
 let semeando = null;
-const VERSAO_DADOS = 5;
+const VERSAO_DADOS = 6;
 async function garantirConteudoInicial() {
     let cfg = await motor.obterConfig();
     if (cfg && cfg.semeado && cfg.versaoDados >= VERSAO_DADOS) return { ...CONFIG_PADRAO, ...cfg };
@@ -203,7 +205,8 @@ async function garantirConteudoInicial() {
             let c = cfg.versaoDados >= 2 ? cfg : await migrarParaV2(cfg);
             if (c.versaoDados < 3) c = await migrarParaV3(c);
             if (c.versaoDados < 4) c = await migrarParaV4(c);
-            return migrarParaV5(c);
+            if (c.versaoDados < 5) c = await migrarParaV5(c);
+            return migrarParaV6(c);
         })().finally(() => { semeando = null; });
     }
     return semeando;
@@ -320,7 +323,14 @@ async function migrarParaV5(cfgAntiga) {
             await motor.remover('categorias', velha.id);
         } else await motor.salvar('categorias', { ...velha, nome: 'Bonecos e personagens' });
     }
-    const cfg = { ...CONFIG_PADRAO, ...cfgAntiga, versaoDados: VERSAO_DADOS };
+    const cfg = { ...CONFIG_PADRAO, ...cfgAntiga, versaoDados: 5 };
+    await motor.salvarConfig(cfg);
+    return cfg;
+}
+
+// v6 (pedido da Gallad): qualquer pessoa navega no site; o cadastro é pedido só na hora de pedir ou mandar mensagem
+async function migrarParaV6(cfgAntiga) {
+    const cfg = { ...CONFIG_PADRAO, ...cfgAntiga, exigirLogin: false, loginParaPedir: true, loginParaWhats: true, versaoDados: VERSAO_DADOS };
     await motor.salvarConfig(cfg);
     return cfg;
 }
@@ -1042,6 +1052,8 @@ app.put('/api/admin/config', assinc(async (req, res) => {
     if (Array.isArray(c.passos)) novo.passos = c.passos.slice(0, 6).map(p => ({ titulo: txt(p && p.titulo, 60), texto: txt(p && p.texto, 300) })).filter(p => p.titulo);
     if (c.logoId !== undefined) novo.logoId = idValido(c.logoId) ? c.logoId : null;
     if (c.exigirLogin !== undefined) novo.exigirLogin = Boolean(c.exigirLogin);
+    if (c.loginParaPedir !== undefined) novo.loginParaPedir = Boolean(c.loginParaPedir);
+    if (c.loginParaWhats !== undefined) novo.loginParaWhats = Boolean(c.loginParaWhats);
     if (c.mostrarCores !== undefined) novo.mostrarCores = Boolean(c.mostrarCores);
     if (c.mostrarNotas !== undefined) novo.mostrarNotas = Boolean(c.mostrarNotas);
     if (c.visivel && typeof c.visivel === 'object') {

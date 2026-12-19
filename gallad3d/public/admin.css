@@ -261,3 +261,4 @@ img { display: block; max-width: 100%; }
 .foto-xadrez { background: repeating-conic-gradient(#2a2a30 0 25%, #1c1c21 0 50%) 0 0 / 16px 16px; }
 .sub-vis { font-size: .74rem; letter-spacing: .14em; text-transform: uppercase; color: var(--ouro, #d9ab4f); margin: 18px 0 6px; }
 .grade-vis { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 18px; }
+.login-gd { -webkit-mask-image: radial-gradient(closest-side, #000 74%, transparent 100%); mask-image: radial-gradient(closest-side, #000 74%, transparent 100%); }
