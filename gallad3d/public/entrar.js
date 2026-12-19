@@ -46,12 +46,115 @@ function forcaSenha(s) {
     return Math.min(4, p);
 }
 
+
+// ─── Entrar com Google ───
+let credencialGoogle = null, perfilGoogle = null;
+
+function irDepoisDeEntrar(usuario) {
+    location.replace(usuario.papel === 'admin' && destino() === '/' ? '/admin' : (usuario.trocarSenha ? '/conta#seguranca' : destino()));
+}
+
+function mostrarFormGoogle(modo, dados) {
+    $('#bloco-google').hidden = true;
+    $('.auth-abas').hidden = true;
+    $('#form-entrar').hidden = true;
+    $('#form-criar').hidden = true;
+    $('#form-google').hidden = false;
+    const novo = modo === 'novo';
+    $('#google-campos').hidden = !novo;
+    $('#goo-bloco-2fa').hidden = novo;
+    $('#google-titulo').textContent = novo ? 'Falta pouco!' : 'Verificação em duas etapas';
+    $('#google-sub').hidden = !novo;
+    $('#btn-goo').textContent = novo ? 'Criar minha conta' : 'Entrar';
+    if (novo) {
+        $('#google-email').textContent = dados.email || '';
+        $('#goo-nome').value = dados.nome || '';
+        ($('#goo-nome').value ? $('#goo-whats') : $('#goo-nome')).focus();
+    } else {
+        $('#goo-codigo').focus();
+    }
+}
+
+async function enviarGoogle(extra) {
+    const r = await post('/conta/google', { credencial: credencialGoogle, ...extra });
+    if (r.novo) { mostrarFormGoogle('novo', r); return; }
+    irDepoisDeEntrar(r.usuario);
+}
+
+async function respostaGoogle(resp) {
+    const erro = $('#erro-google');
+    erro.textContent = '';
+    credencialGoogle = resp && resp.credential;
+    if (!credencialGoogle) { erro.textContent = 'Não foi possível entrar com o Google. Tente de novo.'; return; }
+    try { await enviarGoogle({}); }
+    catch (err) {
+        if (err.dados && err.dados.precisa2fa) { mostrarFormGoogle('2fa'); return; }
+        erro.textContent = err.message;
+    }
+}
+
+async function ligarGoogle() {
+    let clientId = null;
+    try { const r = await fetch('/api/conta/google', { credentials: 'same-origin' }); clientId = (await r.json()).clientId; } catch { return; }
+    if (!clientId) return;
+    const sc = document.createElement('script');
+    sc.src = 'https://accounts.google.com/gsi/client';
+    sc.async = true;
+    sc.onload = () => {
+        try {
+            google.accounts.id.initialize({ client_id: clientId, callback: respostaGoogle, ux_mode: 'popup', context: 'signin', auto_select: false, itp_support: true });
+            const caixa = $('#btn-google');
+            const largura = Math.max(220, Math.min(400, Math.round(caixa.getBoundingClientRect().width || 320)));
+            google.accounts.id.renderButton(caixa, { type: 'standard', theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', logo_alignment: 'center', locale: 'pt-BR', width: largura });
+            $('#bloco-google').hidden = false;
+        } catch { /* sem Google: segue só com e-mail */ }
+    };
+    document.head.appendChild(sc);
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     // Já está logado? vai direto
     try {
         const r = await fetch('/api/conta/eu', { credentials: 'same-origin' });
         if (r.ok) { location.replace(destino()); return; }
     } catch { /* segue */ }
+
+    $('#goo-uf').innerHTML = '<option value="">UF</option>' + UFS.map(u => `<option ${u === 'SC' ? 'selected' : ''}>${u}</option>`).join('');
+    mascaraTelefone($('#goo-whats'));
+    ligarGoogle();
+    $('#btn-goo-cancelar').addEventListener('click', () => {
+        credencialGoogle = null;
+        $('#form-google').hidden = true;
+        $('.auth-abas').hidden = false;
+        $('#bloco-google').hidden = false;
+        mostrarAba('entrar');
+    });
+    $('#form-google').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const erro = $('#erro-goo');
+        erro.textContent = '';
+        const v = (id) => $(id).value.trim();
+        const novo = !$('#google-campos').hidden;
+        const extra = {};
+        if (novo) {
+            const faltando = ['#goo-nome', '#goo-whats', '#goo-cidade', '#goo-uf'].find(id => !v(id));
+            if (faltando) { erro.textContent = 'Preencha todos os campos com *.'; $(faltando).focus(); return; }
+            if (!$('#goo-aceite').checked) { erro.textContent = 'Para criar a conta, aceite os Termos e a Política de Privacidade.'; return; }
+            extra.perfil = { nome: v('#goo-nome'), whatsapp: v('#goo-whats'), cidade: v('#goo-cidade'), uf: v('#goo-uf'), novidades: $('#goo-novidades').checked, aceite: true };
+        } else {
+            if (!v('#goo-codigo')) { erro.textContent = 'Digite o código de 6 números.'; return; }
+            extra.codigo = v('#goo-codigo');
+        }
+        const btn = $('#btn-goo'), texto = btn.textContent;
+        btn.disabled = true; btn.textContent = 'Entrando…';
+        try { await enviarGoogle(extra); return; }
+        catch (err) {
+            if (err.dados && err.dados.precisa2fa && novo) { mostrarFormGoogle('2fa'); }
+            erro.textContent = err.message;
+            if (/Google/.test(err.message) && /confirmar/.test(err.message)) erro.textContent += ' Clique em Voltar e entre com o Google de novo.';
+        }
+        btn.disabled = false; btn.textContent = texto;
+    });
 
     $('#cad-uf').innerHTML = '<option value="">UF</option>' + UFS.map(u => `<option ${u === 'SC' ? 'selected' : ''}>${u}</option>`).join('');
     $('#aba-entrar').addEventListener('click', () => mostrarAba('entrar'));
@@ -114,7 +217,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const corpo = { email, senha };
             if (!$('#bloco-2fa').hidden) corpo.codigo = $('#ent-codigo').value.trim();
             const r = await post('/conta/entrar', corpo);
-            location.replace(r.usuario.papel === 'admin' && destino() === '/' ? '/admin' : (r.usuario.trocarSenha ? '/conta#seguranca' : destino()));
+            irDepoisDeEntrar(r.usuario);
             return;
         } catch (err) {
             if (err.dados && err.dados.precisa2fa) { $('#bloco-2fa').hidden = false; $('#ent-codigo').focus(); }

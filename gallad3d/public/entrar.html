@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/site.css?v=7">
+    <link rel="stylesheet" href="/site.css?v=8">
 </head>
 <body class="pagina-auth">
 
@@ -25,6 +25,36 @@
     <section class="auth-caixa">
         <a href="/" class="auth-voltar">← Voltar ao site</a>
         <img src="/img/logo-gallad.webp" alt="Gallad 3D" class="auth-logo-celular" width="900" height="200">
+
+        <!-- ═══════ GOOGLE (aparece quando o Client ID está configurado) ═══════ -->
+        <div class="bloco-google" id="bloco-google" hidden>
+            <div id="btn-google" class="btn-google"></div>
+            <p class="form-erro" id="erro-google" role="alert"></p>
+            <div class="auth-ou"><span>ou com e-mail e senha</span></div>
+        </div>
+
+        <!-- ═══════ COMPLETAR CADASTRO (primeira vez com Google) ═══════ -->
+        <form id="form-google" class="auth-form" hidden novalidate>
+            <h1 id="google-titulo">Falta pouco!</h1>
+            <p class="auth-sub" id="google-sub">Você entrou com o Google como <strong id="google-email"></strong>. Só precisamos do seu WhatsApp e cidade para combinar os pedidos.</p>
+            <div id="google-campos">
+                <div class="campo"><label for="goo-nome">Nome completo *</label><input id="goo-nome" autocomplete="name" required maxlength="80"></div>
+                <div class="campo"><label for="goo-whats">WhatsApp com DDD *</label><input id="goo-whats" autocomplete="tel" inputmode="tel" required placeholder="(47) 99999-9999"></div>
+                <div class="campo-duplo">
+                    <div class="campo"><label for="goo-cidade">Cidade *</label><input id="goo-cidade" autocomplete="address-level2" required maxlength="80"></div>
+                    <div class="campo"><label for="goo-uf">Estado *</label><select id="goo-uf" autocomplete="address-level1" required></select></div>
+                </div>
+                <label class="consentimento"><input type="checkbox" id="goo-novidades"><span>Quero receber novidades e lançamentos pelo WhatsApp (opcional).</span></label>
+                <label class="consentimento"><input type="checkbox" id="goo-aceite"><span>Li e aceito os <a href="/privacidade#termos" target="_blank" rel="noopener">Termos de uso</a> e a <a href="/privacidade" target="_blank" rel="noopener">Política de Privacidade</a>. *</span></label>
+            </div>
+            <div class="campo" id="goo-bloco-2fa" hidden>
+                <label for="goo-codigo">Código do aplicativo autenticador</label>
+                <input type="text" id="goo-codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+            </div>
+            <p class="form-erro" id="erro-goo" role="alert"></p>
+            <button type="submit" class="botao botao-ouro botao-largo" id="btn-goo">Criar minha conta</button>
+            <button type="button" class="botao botao-texto" id="btn-goo-cancelar">Voltar</button>
+        </form>
 
         <div class="auth-abas" role="tablist">
             <button type="button" role="tab" id="aba-entrar" aria-selected="true" aria-controls="form-entrar">Entrar</button>
@@ -115,6 +145,6 @@
     </section>
 </main>
 
-<script src="/entrar.js?v=7" defer></script>
+<script src="/entrar.js?v=8" defer></script>
 </body>
 </html>

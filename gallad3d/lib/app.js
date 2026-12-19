@@ -15,6 +15,7 @@ const express = require('express');
 const crypto = require('crypto');
 const { motor, erroConfiguracao } = require('./storage');
 const S = require('./seguranca');
+const G = require('./google');
 
 const app = express();
 app.disable('x-powered-by');
@@ -743,6 +744,67 @@ app.post('/api/conta/entrar', assinc(async (req, res) => {
     res.json({ usuario: publico(u) });
 }));
 
+// ─── Entrar com Google ───
+// Passo 1: o botão do Google entrega um "ID token" assinado; conferimos a assinatura e o e-mail.
+// Conta que já existe com o mesmo e-mail → entra direto. Conta nova → pede WhatsApp, cidade e aceite.
+app.get('/api/conta/google', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({ clientId: G.GOOGLE_CLIENT_ID || null });
+});
+
+app.post('/api/conta/google', assinc(async (req, res) => {
+    exigirMesmoSite(req);
+    if (!G.GOOGLE_CLIENT_ID) throw erro(503, 'Entrar com Google ainda não está ativado.');
+    const c = req.body || {};
+    const ip = S.ipDe(req);
+    await limitar('goo:ip:' + ip, 20, 900, 'Muitas tentativas. Por segurança, espere 15 minutos.');
+    await limitar('goo:global', 600, 3600, 'Muitas tentativas de acesso na última hora. Tente mais tarde.');
+
+    let g;
+    try { g = await G.conferirTokenGoogle(c.credencial); } catch { throw erro(502, 'Não foi possível falar com o Google. Tente de novo.'); }
+    if (!g) throw erro(401, 'Não foi possível confirmar sua conta Google. Tente de novo.');
+    if (ehLoginAdmin(g.email)) throw erro(400, 'Este e-mail não pode ser usado');
+
+    let u = await buscarPorEmail(g.email);
+    if (u) {
+        if (u.senhaEnv) throw erro(400, 'Esta conta entra só com senha.');
+        if (u.googleSub && u.googleSub !== g.sub) throw erro(401, 'Esta conta está ligada a outra conta Google.');
+        if (u.bloqueado) throw erro(403, 'Esta conta está bloqueada. Fale com a Gallad 3D pelo WhatsApp.');
+        u.googleSub = g.sub;
+    } else {
+        // Conta nova: precisa dos dados de contato e do aceite
+        if (!c.perfil) return res.json({ novo: true, nome: g.nome, email: g.email });
+        await limitar('cad:ip:' + ip, 5, 3600, 'Muitos cadastros a partir desta rede. Tente de novo mais tarde.');
+        await limitar('cad:global', 300, 86400, 'Muitos cadastros hoje. Tente amanhã ou fale com a gente no WhatsApp.');
+        const perfil = lerPerfil({ nome: g.nome, ...c.perfil });
+        if (c.perfil.aceite !== true) throw erro(400, 'Para criar a conta, aceite os Termos e a Política de Privacidade');
+        u = {
+            id: novoId(), email: g.email, ...perfil, papel: 'cliente', googleSub: g.sub,
+            sessaoVersao: 1, aceiteEm: agora(), aceiteIp: ip, criadoEm: agora(), ultimoAcesso: agora()
+        };
+        // Grava a referência do e-mail antes, para dois cliques ao mesmo tempo não criarem duas contas
+        if (await buscarPorEmail(g.email)) throw erro(409, 'Este e-mail já tem cadastro. Entre de novo com o Google.');
+        await motor.salvarJSON('email:' + hashEmail(g.email), { uid: u.id });
+    }
+
+    // Equipe definida pela variável ADMIN_EMAILS (o Google já confirmou que o e-mail é da pessoa)
+    const naLista = ADMIN_EMAILS.includes(g.email);
+    if (naLista && u.papel !== 'admin') { u.papel = 'admin'; u.adminPorLista = true; }
+    else if (!naLista && u.adminPorLista && u.papel === 'admin') { u.papel = 'cliente'; u.adminPorLista = false; u.sessaoVersao = (u.sessaoVersao || 1) + 1; }
+
+    if (u.totpAtivo && !DESATIVAR_2FA) {
+        if (!c.codigo) { await motor.salvar('usuarios', u); throw erro(401, 'Digite o código do aplicativo autenticador', { precisa2fa: true }); }
+        const usado = S.conferirTotp(u.totpSegredo, c.codigo, u.totpUltimo || 0);
+        if (!usado) { await registrarAcessoAdmin(req, 'código 2FA errado (Google)', g.email); throw erro(401, 'Código incorreto ou expirado', { precisa2fa: true }); }
+        u.totpUltimo = usado;
+    }
+    u.ultimoAcesso = agora();
+    await motor.salvar('usuarios', u);
+    if (u.papel === 'admin') await registrarAcessoAdmin(req, 'entrou com Google', g.email);
+    await criarSessao(req, res, u);
+    res.json({ usuario: publico(u) });
+}));
+
 app.post('/api/conta/sair', assinc(async (req, res) => {
     const token = S.lerSessao(req);
     if (token && token.length <= 100) await motor.apagarJSON('sess:' + S.hashToken(token));
@@ -772,7 +834,8 @@ app.post('/api/conta/senha', assinc(async (req, res) => {
     if (u.senhaEnv) throw erro(400, 'A senha da conta principal da equipe é trocada na Vercel (variável ADMIN_SENHA).');
     await limitar('senha:' + u.id, 8, 900);
     const { atual, nova } = req.body || {};
-    if (!(await S.conferirSenha(atual, u.senhaHash))) throw erro(400, 'A senha atual está incorreta');
+    // Conta criada pelo Google ainda não tem senha: pode criar uma sem informar a atual
+    if (u.senhaHash && !(await S.conferirSenha(atual, u.senhaHash))) throw erro(400, 'A senha atual está incorreta');
     const problema = S.problemaSenha(nova, { email: u.email, nome: u.nome });
     if (problema) throw erro(400, problema);
     u.senhaHash = await S.hashSenha(nova);

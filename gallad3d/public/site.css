@@ -865,3 +865,10 @@ body.rolou-muito .whats-flutuante:hover .whats-texto { max-width: 220px; opacity
 }
 .nota-cadastro { font-size: .82rem; color: var(--texto-2); text-align: center; margin-top: -4px; }
 .nota-cadastro a { color: var(--ouro-claro); font-weight: 700; }
+
+/* ─── Entrar com Google ─── */
+.bloco-google { margin-bottom: 22px; }
+.btn-google { display: flex; justify-content: center; min-height: 44px; width: 100%; }
+.bloco-google .form-erro { text-align: center; margin-top: 8px; }
+.auth-ou { display: flex; align-items: center; gap: 14px; margin-top: 18px; color: var(--texto-2); font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; }
+.auth-ou::before, .auth-ou::after { content: ""; flex: 1; height: 1px; background: var(--borda); }
