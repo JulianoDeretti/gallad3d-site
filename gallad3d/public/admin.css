@@ -262,3 +262,9 @@ img { display: block; max-width: 100%; }
 .sub-vis { font-size: .74rem; letter-spacing: .14em; text-transform: uppercase; color: var(--ouro, #d9ab4f); margin: 18px 0 6px; }
 .grade-vis { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 18px; }
 .login-gd { -webkit-mask-image: radial-gradient(closest-side, #000 74%, transparent 100%); mask-image: radial-gradient(closest-side, #000 74%, transparent 100%); }
+
+/* Barra de rolagem na paleta da marca */
+html { scrollbar-width: thin; scrollbar-color: #b8862f #0b0b0d; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #0b0b0d; }
+::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #f4d58d, #b8862f); border-radius: 99px; border: 3px solid #0b0b0d; }

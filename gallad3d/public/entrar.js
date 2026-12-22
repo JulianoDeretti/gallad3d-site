@@ -16,6 +16,85 @@ async function post(caminho, corpo) {
     return d;
 }
 
+
+// ══════════ Reações da tela (faíscas ao digitar, tremida no erro, "impressão" ao entrar) ══════════
+const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const faiscas = (() => {
+    if (reduzir) return { soltar() {} };
+    const cv = document.createElement('canvas');
+    cv.className = 'faiscas'; cv.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(cv);
+    const ctx = cv.getContext('2d');
+    let lista = [], rodando = false, dpr = 1;
+    const medir = () => { dpr = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; };
+    medir(); addEventListener('resize', medir);
+    const quadro = () => {
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        lista = lista.filter(p => p.vida > 0);
+        for (const p of lista) {
+            p.vida -= 1; p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.vx *= 0.97;
+            const a = Math.max(0, p.vida / p.max);
+            ctx.globalAlpha = a;
+            ctx.fillStyle = p.cor;
+            ctx.beginPath(); ctx.arc(p.x * dpr, p.y * dpr, p.r * dpr * (0.5 + a / 2), 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        if (lista.length) requestAnimationFrame(quadro); else { rodando = false; ctx.clearRect(0, 0, cv.width, cv.height); }
+    };
+    const CORES = ['#fbe6a8', '#f3d48a', '#d9ab4f', '#e9c46e', '#ffffff'];
+    return {
+        soltar(x, y, qtd = 7, cores = CORES, forca = 1) {
+            for (let i = 0; i < qtd; i++) {
+                const ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, v = (1.6 + Math.random() * 2.6) * forca, max = 28 + Math.random() * 22;
+                lista.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, r: 1.2 + Math.random() * 1.8, vida: max, max, cor: cores[(Math.random() * cores.length) | 0] });
+            }
+            if (lista.length > 500) lista = lista.slice(-500);
+            if (!rodando) { rodando = true; requestAnimationFrame(quadro); }
+        }
+    };
+})();
+
+// Posição aproximada do cursor de texto dentro do campo
+const medidor = document.createElement('canvas').getContext('2d');
+function pontaDoTexto(campo) {
+    const r = campo.getBoundingClientRect(), st = getComputedStyle(campo);
+    medidor.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+    const texto = campo.type === 'password' ? '•'.repeat(campo.value.length) : campo.value.slice(0, campo.selectionStart ?? campo.value.length);
+    const x = r.left + parseFloat(st.paddingLeft) + Math.min(medidor.measureText(texto).width - campo.scrollLeft, r.width - parseFloat(st.paddingLeft) - 30);
+    return { x, y: r.top + r.height / 2 };
+}
+function ligarFaiscas() {
+    document.addEventListener('input', (e) => {
+        const c = e.target;
+        if (!(c instanceof HTMLInputElement) || !c.closest('.auth-form') || c.type === 'checkbox') return;
+        if (e.inputType && !e.inputType.startsWith('insert')) return;
+        const { x, y } = pontaDoTexto(c);
+        faiscas.soltar(x, y, 6);
+    });
+}
+
+function tremer(form) {
+    if (reduzir) return;
+    form.classList.remove('tremer'); void form.offsetWidth; form.classList.add('tremer');
+    const r = form.getBoundingClientRect();
+    faiscas.soltar(r.left + r.width / 2, r.top + 40, 14, ['#e26767', '#ff9a8a', '#b94444'], 1.4);
+    setTimeout(() => form.classList.remove('tremer'), 600);
+}
+
+// Ao entrar: camadas "imprimem" a tela e aparece o nome da pessoa
+function comemorarEIr(usuario, destinoFinal) {
+    if (reduzir) { location.replace(destinoFinal); return; }
+    const primeiro = String((usuario && usuario.nome) || '').trim().split(/\s+/)[0] || '';
+    const el = document.createElement('div');
+    el.className = 'entrou'; el.setAttribute('role', 'status');
+    const camadas = Array.from({ length: 14 }, (_, i) => `<i style="animation-delay:${i * 28}ms"></i>`).join('');
+    el.innerHTML = `<div class="entrou-camadas">${camadas}</div>
+        <div class="entrou-texto"><img src="/img/gd.webp" alt=""><p>Tudo certo</p><h2>Bem-vindo${primeiro ? ', <em></em>' : '!'}</h2></div>`;
+    if (primeiro) el.querySelector('em').textContent = primeiro + '!';
+    document.body.appendChild(el);
+    setTimeout(() => location.replace(destinoFinal), 1250);
+}
+
 function mostrarAba(qual) {
     const entrar = qual === 'entrar';
     $('#aba-entrar').setAttribute('aria-selected', entrar);
@@ -51,7 +130,7 @@ function forcaSenha(s) {
 let credencialGoogle = null, perfilGoogle = null;
 
 function irDepoisDeEntrar(usuario) {
-    location.replace(usuario.papel === 'admin' && destino() === '/' ? '/admin' : (usuario.trocarSenha ? '/conta#seguranca' : destino()));
+    comemorarEIr(usuario, usuario.papel === 'admin' && destino() === '/' ? '/admin' : (usuario.trocarSenha ? '/conta#seguranca' : destino()));
 }
 
 function mostrarFormGoogle(modo, dados) {
@@ -119,6 +198,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (r.ok) { location.replace(destino()); return; }
     } catch { /* segue */ }
 
+    ligarFaiscas();
     $('#goo-uf').innerHTML = '<option value="">UF</option>' + UFS.map(u => `<option ${u === 'SC' ? 'selected' : ''}>${u}</option>`).join('');
     mascaraTelefone($('#goo-whats'));
     ligarGoogle();
@@ -149,6 +229,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         btn.disabled = true; btn.textContent = 'Entrando…';
         try { await enviarGoogle(extra); return; }
         catch (err) {
+            tremer($('#form-google'));
             if (err.dados && err.dados.precisa2fa && novo) { mostrarFormGoogle('2fa'); }
             erro.textContent = err.message;
             if (/Google/.test(err.message) && /confirmar/.test(err.message)) erro.textContent += ' Clique em Voltar e entre com o Google de novo.';
@@ -210,7 +291,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const erro = $('#erro-entrar');
         erro.textContent = '';
         const email = $('#ent-email').value.trim(), senha = $('#ent-senha').value;
-        if (!email || !senha) { erro.textContent = 'Preencha o e-mail e a senha.'; return; }
+        if (!email || !senha) { erro.textContent = 'Preencha o e-mail e a senha.'; tremer($('#form-entrar')); return; }
         const btn = $('#btn-entrar');
         btn.disabled = true; btn.textContent = 'Entrando…';
         try {
@@ -221,6 +302,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             return;
         } catch (err) {
             if (err.dados && err.dados.precisa2fa) { $('#bloco-2fa').hidden = false; $('#ent-codigo').focus(); }
+            else tremer($('#form-entrar'));
             erro.textContent = err.message;
         }
         btn.disabled = false; btn.textContent = 'Entrar';
@@ -240,14 +322,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         const btn = $('#btn-criar');
         btn.disabled = true; btn.textContent = 'Criando…';
         try {
-            await post('/conta/cadastrar', {
+            const r = await post('/conta/cadastrar', {
                 nome: v('#cad-nome'), email: v('#cad-email'), whatsapp: v('#cad-whats'), cidade: v('#cad-cidade'), uf: v('#cad-uf'),
                 cep: v('#cad-cep'), endereco: { rua: v('#cad-rua'), numero: v('#cad-numero'), complemento: v('#cad-comp'), bairro: v('#cad-bairro') },
                 senha: $('#cad-senha').value, novidades: $('#cad-novidades').checked, aceite: true, site: $('#cad-site').value
             });
-            location.replace(destino());
+            comemorarEIr(r.usuario, destino());
             return;
-        } catch (err) { erro.textContent = err.message; }
+        } catch (err) { erro.textContent = err.message; tremer($('#form-criar')); }
         btn.disabled = false; btn.textContent = 'Criar minha conta';
     });
 });

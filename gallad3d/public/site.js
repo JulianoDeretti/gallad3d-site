@@ -52,7 +52,7 @@ function aplicarVisibilidade() {
     for (const [k, sel] of Object.entries(SECOES)) {
         if (vis(k)) continue;
         $$(sel).forEach(el => { el.hidden = true; el.style.display = 'none'; });
-        if (sel.startsWith('#')) $$(`#menu a[href="${sel}"]`).forEach(a => { a.hidden = true; a.style.display = 'none'; });
+        if (sel.startsWith('#')) $$(`#menu a[href="${sel}"], #rodape a[href="${sel}"]`).forEach(a => { a.hidden = true; a.style.display = 'none'; });
     }
     if (!vis('busca')) { const b = $('#busca'); if (b) (b.closest('.busca') || b.parentElement).style.display = 'none'; }
     if (!vis('filtroCategorias')) $('#filtro-categorias').style.display = 'none';
@@ -128,6 +128,8 @@ function aplicarConfig() {
     if (c.email) botoes.push(`<a class="botao botao-contorno" href="mailto:${esc(c.email)}">${icones.email} E-mail</a>`);
     if ($('#contato-botoes')) $('#contato-botoes').innerHTML = botoes.join('');
     $('#ano').textContent = new Date().getFullYear();
+    const insta = $('#rodape-insta');
+    if (insta) { if (c.instagram) insta.href = 'https://instagram.com/' + encodeURIComponent(c.instagram); else insta.hidden = true; }
 }
 
 function aplicarUsuario() {
@@ -136,6 +138,7 @@ function aplicarUsuario() {
     if (u) {
         btn.textContent = u.papel === 'admin' ? 'Painel' : `Olá, ${u.nome.split(' ')[0]}`;
         btn.href = u.papel === 'admin' ? '/admin' : '/conta';
+        const rc = $('#rodape-conta'); if (rc) { rc.textContent = u.papel === 'admin' ? 'Painel da equipe' : 'Minha conta'; rc.href = btn.href; }
     } else {
         btn.textContent = 'Entrar';
         btn.href = '/entrar?voltar=' + encodeURIComponent('/' + location.hash);
@@ -262,7 +265,9 @@ function corDaImagem(url) {
     return prom;
 }
 
-let vitrine = { i: 0, lista: [], timer: null };
+let vitrine = { i: 0, lista: [], timer: null, pausada: false };
+// Primeira palavra da categoria em letras grandes atrás da peça ("NATAL", "GEEK"…)
+const palavraVitrine = (cat) => String(cat ? cat.nome : 'Gallad').split(/\s+/)[0].toUpperCase().slice(0, 12);
 function renderDestaques() {
     const d = vis('destaques') ? estado.pecas.filter(p => p.destaque && (p.fotos || []).length) : [];
     vitrine.lista = d;
@@ -280,6 +285,7 @@ function renderDestaques() {
                 <div class="vit-rodape">${precoCartao(p)}<button type="button" class="botao botao-escuro" data-peca="${esc(p.id)}">Ver em 3D</button></div>
             </div>
             <div class="vit-visual" data-peca="${esc(p.id)}">
+                <span class="vit-palavra" aria-hidden="true">${esc(palavraVitrine(cat))}</span>
                 <span class="vit-circulo"></span>
                 <img src="${img}" alt="${esc(p.nome)}" loading="${k < 2 ? 'eager' : 'lazy'}" decoding="async" draggable="false">
                 <span class="vit-sombra"></span>
@@ -287,6 +293,7 @@ function renderDestaques() {
         </article>`;
     }).join('');
     $('#vitrine-pontos').innerHTML = d.map((p, k) => `<button type="button" data-ponto="${k}" aria-label="${esc(p.nome)}"></button>`).join('');
+    $('#vit-total').textContent = String(d.length).padStart(2, '0');
     $$('.vit-slide').forEach(async (el) => {
         const img = $('img', el);
         const cor = await corDaImagem(img.src);
@@ -307,13 +314,18 @@ function irVitrine(k, sem) {
         el.setAttribute('aria-hidden', rel !== 0);
         $$('button, [data-peca]', el).forEach(b => { b.tabIndex = rel === 0 ? 0 : -1; });
     });
-    $$('#vitrine-pontos button').forEach((b, j) => b.classList.toggle('ativo', j === vitrine.i));
+    $$('#vitrine-pontos button').forEach((b, j) => { b.classList.remove('ativo'); if (j === vitrine.i) { void b.offsetWidth; b.classList.add('ativo'); } });
+    $('#vit-atual').textContent = String(vitrine.i + 1).padStart(2, '0');
     if (!sem) agendarVitrine();
 }
 
 function agendarVitrine() {
     clearTimeout(vitrine.timer);
-    if (reduzMovimento) return;
+    $('#destaques-secao').classList.toggle('pausada', reduzMovimento || vitrine.pausada || !vitrineVisivel);
+    if (reduzMovimento || vitrine.pausada) return;
+    // Reinicia a barrinha de progresso do ponto ativo junto com o tempo
+    const ativo = $('#vitrine-pontos button.ativo');
+    if (ativo) { ativo.classList.remove('ativo'); void ativo.offsetWidth; ativo.classList.add('ativo'); }
     vitrine.timer = setTimeout(() => { if (!document.hidden && vitrineVisivel) irVitrine(vitrine.i + 1); else agendarVitrine(); }, 6500);
 }
 
@@ -324,6 +336,12 @@ function iniciarVitrine() {
     $('#vitrine-pontos').addEventListener('click', (e) => { const b = e.target.closest('[data-ponto]'); if (b) irVitrine(Number(b.dataset.ponto)); });
     const palco = $('#destaques');
     palco.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') irVitrine(vitrine.i - 1); if (e.key === 'ArrowRight') irVitrine(vitrine.i + 1); });
+    // Pausa enquanto a pessoa lê (mouse em cima ou foco dentro)
+    const pausar = (sim) => { vitrine.pausada = sim; agendarVitrine(); };
+    palco.addEventListener('mouseenter', () => pausar(true));
+    palco.addEventListener('mouseleave', () => pausar(false));
+    palco.addEventListener('focusin', () => pausar(true));
+    palco.addEventListener('focusout', (e) => { if (!palco.contains(e.relatedTarget)) pausar(false); });
     // Clique nas peças vizinhas = navegar
     palco.addEventListener('click', (e) => {
         const sl = e.target.closest('.vit-slide');
@@ -446,6 +464,52 @@ function iniciarTilt() {
         el.style.setProperty('--bx', `${(x + .5) * 100}%`);
         el.style.setProperty('--by', `${(y + .5) * 100}%`);
     }, { passive: true });
+    document.addEventListener('pointermove', (e) => {
+        const c = e.target.closest && e.target.closest('.peca, .tipo-card, .passo, .ocasioes-lista button');
+        if (!c) return;
+        const r = c.getBoundingClientRect();
+        c.style.setProperty('--lx', `${e.clientX - r.left}px`);
+        c.style.setProperty('--ly', `${e.clientY - r.top}px`);
+    }, { passive: true });
+}
+
+// ══════════ Perguntas (e outros <details>) abrindo com suavidade ══════════
+
+function iniciarDetalhesSuaves() {
+    if (reduzMovimento) return;
+    document.addEventListener('click', (e) => {
+        const s = e.target.closest('.faq details > summary');
+        if (!s) return;
+        const d = s.parentElement;
+        e.preventDefault();
+        if (d._anim) d._anim.cancel();
+        const inicio = d.offsetHeight;
+        const abrindo = !d.open || d.classList.contains('fechando');
+        d.classList.remove('fechando');
+        d.open = true;
+        const bordas = d.offsetHeight - d.clientHeight;
+        const fim = abrindo ? d.offsetHeight : s.offsetHeight + bordas;
+        if (!abrindo) d.classList.add('fechando');
+        d.style.overflow = 'hidden';
+        d._anim = d.animate({ height: [`${inicio}px`, `${fim}px`] }, { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        d._anim.onfinish = d._anim.oncancel = () => {
+            d._anim = null; d.style.overflow = '';
+            if (d.classList.contains('fechando')) { d.open = false; d.classList.remove('fechando'); }
+        };
+    });
+}
+
+// ══════════ Aparecer ao rolar ══════════
+
+function iniciarRevelar() {
+    const els = $$('.revelar');
+    if (!els.length) return;
+    if (reduzMovimento || !('IntersectionObserver' in window)) { els.forEach(el => el.classList.add('visivel')); return; }
+    document.documentElement.classList.add('js-revelar');
+    const obs = new IntersectionObserver((entradas) => entradas.forEach(en => {
+        if (en.isIntersecting) { en.target.classList.add('visivel'); obs.unobserve(en.target); }
+    }), { threshold: 0.18 });
+    els.forEach(el => obs.observe(el));
 }
 
 // ══════════ Carrossel 3D de fotos ══════════
@@ -986,10 +1050,31 @@ function iniciarOrcamento() {
 
 function iniciarTopo() {
     const topo = $('#topo');
-    const rolar = () => { topo.classList.toggle('rolou', scrollY > 20); document.body.classList.toggle('rolou-muito', scrollY > innerHeight * 4.5); };
-    addEventListener('scroll', rolar, { passive: true });
-    rolar();
     const botao = $('#botao-menu'), menu = $('#menu');
+    let ultimoY = scrollY, pendente = false;
+    const rolar = () => {
+        pendente = false;
+        const y = scrollY;
+        topo.classList.toggle('rolou', y > 20);
+        document.body.classList.toggle('rolou-muito', y > innerHeight * 4.5);
+        // Some ao descer e volta ao subir (fica sempre visível no começo da página e com o menu aberto)
+        const dy = y - ultimoY;
+        if (y < 140 || menu.classList.contains('aberto') || topo.contains(document.activeElement)) topo.classList.remove('escondido');
+        else if (dy > 6) topo.classList.add('escondido');
+        else if (dy < -6) topo.classList.remove('escondido');
+        if (Math.abs(dy) > 6) ultimoY = y;
+    };
+    addEventListener('scroll', () => { if (!pendente) { pendente = true; requestAnimationFrame(rolar); } }, { passive: true });
+    topo.addEventListener('focusin', () => topo.classList.remove('escondido'));
+    rolar();
+    const irAoTopo = (e) => {
+        if (e) e.preventDefault();
+        scrollTo({ top: 0, behavior: reduzMovimento ? 'auto' : 'smooth' });
+        history.replaceState(null, '', location.pathname + location.search);
+    };
+    $('#marca').addEventListener('click', irAoTopo);
+    const rt = $('#rodape-topo');
+    if (rt) rt.addEventListener('click', () => { irAoTopo(); $('#marca').focus({ preventScroll: true }); });
     const alternar = (abrir) => { menu.classList.toggle('aberto', abrir); botao.setAttribute('aria-expanded', abrir); botao.setAttribute('aria-label', abrir ? 'Fechar menu' : 'Abrir menu'); };
     botao.addEventListener('click', () => alternar(!menu.classList.contains('aberto')));
     menu.addEventListener('click', (e) => { if (e.target.closest('a')) alternar(false); });
@@ -1132,6 +1217,8 @@ async function iniciar() {
     iniciarJanela();
     iniciarOrcamento();
     iniciarTilt();
+    iniciarDetalhesSuaves();
+    iniciarRevelar();
     iniciarVitrine();
     iniciarOcasioes();
     iniciarGiroCartoes();

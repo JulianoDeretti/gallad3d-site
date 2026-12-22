@@ -6,17 +6,28 @@
     <title>Gallad 3D — Impressão 3D em Jaraguá do Sul</title>
     <meta name="description" content="Gallad 3D: impressão 3D em Jaraguá do Sul (SC). Peças prontas, presentes personalizados, decoração, projetos sob medida e protótipos. Peça seu orçamento pelo WhatsApp.">
     <meta name="theme-color" content="#08080a">
-    <meta property="og:title" content="Gallad 3D — A nobreza de materializar ideias">
-    <meta property="og:description" content="Impressão 3D em Jaraguá do Sul (SC): peças prontas, personalizadas e sob medida.">
-    <meta property="og:image" content="/img/og.jpg">
+    <link rel="canonical" href="https://gallad3d.com.br/">
+    <meta property="og:site_name" content="Gallad 3D">
+    <meta property="og:locale" content="pt_BR">
     <meta property="og:type" content="website">
+    <meta property="og:url" content="https://gallad3d.com.br/">
+    <meta property="og:title" content="Gallad 3D — A nobreza de materializar ideias">
+    <meta property="og:description" content="Impressão 3D em Jaraguá do Sul (SC): peças prontas, presentes personalizados, decoração e projetos sob medida. Veja em 3D e peça seu orçamento.">
+    <meta property="og:image" content="https://gallad3d.com.br/img/og.jpg?v=2">
+    <meta property="og:image:secure_url" content="https://gallad3d.com.br/img/og.jpg?v=2">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Gallad 3D — peças impressas em 3D: suporte de headset, laço e gnomos">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="https://gallad3d.com.br/img/og.jpg?v=2">
     <link rel="icon" href="/favicon.ico">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/site.css?v=8">
+    <link rel="stylesheet" href="/site.css?v=9">
     <script type="application/ld+json">
     {
         "@context": "https://schema.org",
@@ -143,6 +154,7 @@
         <div class="vitrine-palco" id="destaques" tabindex="0" aria-roledescription="carrossel"></div>
         <div class="container vitrine-controles">
             <button type="button" class="vitrine-seta" id="vitrine-ant" aria-label="Peça anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <p class="vitrine-contador" aria-live="polite"><b id="vit-atual">01</b><span> / </span><span id="vit-total">01</span></p>
             <div class="vitrine-pontos" id="vitrine-pontos"></div>
             <button type="button" class="vitrine-seta" id="vitrine-prox" aria-label="Próxima peça"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
         </div>
@@ -331,12 +343,42 @@
 </main>
 
 <footer class="rodape" id="rodape">
-    <div class="container rodape-linha">
-        <div>
-            <img src="/img/logo-gallad.webp" alt="Gallad 3D" class="logo-rodape" width="900" height="200">
-            <p data-cfg="slogan">A nobreza de materializar ideias.</p>
+    <div class="container">
+        <div class="rodape-cta revelar">
+            <p class="rotulo">Vamos criar juntos</p>
+            <h2 class="rodape-titulo">Tem uma ideia?<br><em>A gente materializa.</em></h2>
+            <div class="rodape-acoes">
+                <a href="#" class="botao botao-ouro" data-whats>Chamar no WhatsApp</a>
+                <a href="#sob-medida" class="botao botao-contorno">Pedir orçamento</a>
+            </div>
         </div>
-        <p class="rodape-info">Impressão 3D · <span data-cfg="cidade">Jaraguá do Sul — SC</span><br>© <span id="ano"></span> <span data-cfg="nomeEmpresa">Gallad 3D</span> · <a href="/privacidade">Política de privacidade</a></p>
+        <div class="rodape-grade">
+            <div class="rodape-marca">
+                <img src="/img/logo-gallad.webp" alt="Gallad 3D" class="logo-rodape" width="900" height="200" loading="lazy">
+                <p class="rodape-slogan" data-cfg="slogan">A nobreza de materializar ideias.</p>
+                <p class="rodape-local">📍 Impressão 3D · <span data-cfg="cidade">Jaraguá do Sul — SC</span></p>
+            </div>
+            <nav class="rodape-col" aria-label="Mapa do site">
+                <h3>Navegar</h3>
+                <a href="#pecas">Peças</a>
+                <a href="#filamentos">Filamentos</a>
+                <a href="#sob-medida">Sob medida</a>
+                <a href="#como-funciona">Como funciona</a>
+                <a href="#duvidas">Dúvidas</a>
+            </nav>
+            <div class="rodape-col">
+                <h3>Contato</h3>
+                <a href="#" data-whats>WhatsApp</a>
+                <a href="https://instagram.com/gallad3d.oficial" id="rodape-insta" target="_blank" rel="noopener">Instagram</a>
+                <a href="/entrar" id="rodape-conta">Entrar / criar conta</a>
+                <a href="/privacidade">Política de privacidade</a>
+            </div>
+        </div>
+        <p class="rodape-gigante" aria-hidden="true"><span class="prata">GALLAD</span><span class="ouro">3D</span></p>
+        <div class="rodape-base">
+            <p>© <span id="ano"></span> <span data-cfg="nomeEmpresa">Gallad 3D</span>. Todos os direitos reservados.</p>
+            <button type="button" class="rodape-topo" id="rodape-topo">Voltar ao topo <span aria-hidden="true">↑</span></button>
+        </div>
     </div>
 </footer>
 
@@ -353,6 +395,6 @@
 
 <div class="aviso-toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="/site.js?v=7" defer></script>
+<script src="/site.js?v=9" defer></script>
 </body>
 </html>
