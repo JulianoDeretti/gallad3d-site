@@ -550,6 +550,7 @@ html { scrollbar-width: thin; scrollbar-color: #b8862f #0b0b0d; }
 .rodape-gigante .ouro { margin-left: .06em; }
 .rodape-base { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; border-top: 1px solid var(--borda); padding-top: 22px; margin-top: -10px; position: relative; }
 .rodape-base p { color: var(--texto-3); font-size: .82rem; }
+@media (min-width: 761px) { .rodape-base { padding-right: 96px; } }
 .rodape-topo { color: var(--texto-2); font-weight: 600; font-size: .85rem; display: inline-flex; gap: 8px; align-items: center; min-height: 44px; transition: color var(--transicao); }
 .rodape-topo span { display: inline-block; transition: transform var(--transicao); }
 .rodape-topo:hover { color: var(--ouro-claro); }
